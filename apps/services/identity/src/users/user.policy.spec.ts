@@ -5,9 +5,9 @@ import { Test } from '@nestjs/testing';
 import type { NextFunction, Request, Response } from 'express';
 import request from 'supertest';
 
-import type { User } from '../../users/user.js';
-import { UsersController } from '../../users/users.controller.js';
-import { UsersService } from '../../users/users.service.js';
+import type { User } from './user.js';
+import { UsersController } from './users.controller.js';
+import { UsersService } from './users.service.js';
 import { UserPolicy } from './user.policy.js';
 
 const makeUser = (id: string, roles: User['roles'] = ['user']): User => ({
