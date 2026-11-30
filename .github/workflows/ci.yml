@@ -19,9 +19,6 @@ jobs:
     name: identity
     runs-on: ubuntu-24.04
     timeout-minutes: 20
-    defaults:
-      run:
-        working-directory: apps/services/identity
     services:
       # Empty database used only to check that the migrations produce the Prisma schema.
       postgres:
@@ -39,44 +36,43 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Enable Corepack
+        run: corepack enable
+
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
-          cache: npm
-          cache-dependency-path: apps/services/identity/package-lock.json
+          cache: pnpm
 
       - name: Install (also generates the Prisma client)
-        run: npm ci
+        run: pnpm install --frozen-lockfile
 
-      - name: Typecheck
-        run: npx tsc --noEmit
+      - name: Typecheck, build and unit tests
+        run: pnpm turbo run typecheck build test
 
       - name: Lint (warnings fail the build)
-        run: npm run lint -- --deny-warnings
-
-      - name: Unit tests
-        run: npm test
-
-      - name: Build
-        run: npm run build
+        run: pnpm turbo run lint -- --deny-warnings
 
       - name: OpenAPI contract is up to date
+        working-directory: apps/services/identity
         run: |
-          npm run openapi:generate
+          pnpm openapi:generate
           if ! git diff --exit-code -- openapi.json; then
-            echo "::error file=apps/services/identity/openapi.json::openapi.json is stale: run 'npm run openapi:generate' and commit it."
+            echo "::error file=apps/services/identity/openapi.json::openapi.json is stale: run 'pnpm openapi:generate' and commit it."
             exit 1
           fi
 
       - name: Migrations match the Prisma schema
+        working-directory: apps/services/identity
         env:
           DATABASE_URL: postgresql://ci:ci@localhost:5432/identity_schema_check
         run: |
-          npx prisma migrate deploy
-          if ! npx prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code; then
-            echo "::error file=apps/services/identity/prisma/schema.prisma::The schema changed without a migration: run 'npx prisma migrate dev --name <change>' and commit it."
+          pnpm exec prisma migrate deploy
+          if ! pnpm exec prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code; then
+            echo "::error file=apps/services/identity/prisma/schema.prisma::The schema changed without a migration: run 'pnpm exec prisma migrate dev --name <change>' and commit it."
             exit 1
           fi
 
       - name: Integration tests (PostgreSQL via Testcontainers)
-        run: npm run test:integration
+        working-directory: apps/services/identity
+        run: pnpm test:integration
