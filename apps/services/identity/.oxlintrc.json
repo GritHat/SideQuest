@@ -1,3 +1,6 @@
 {
-  "extends": ["../../../packages/tooling/oxlintrc.json"]
+  "extends": ["../../../packages/tooling/oxlintrc.json"],
+  "env": {
+    "node": true
+  }
 }
