@@ -11,21 +11,50 @@ export class SystemClock implements Clock {
 }
 
 export class FakeClock implements Clock {
-  private current: Date;
+  private currentMs: number;
 
   constructor(initial: Date | string) {
-    this.current = new Date(initial);
+    this.currentMs = FakeClock.toTimestamp(initial);
   }
 
   now(): Date {
-    return new Date(this.current.getTime());
+    return new Date(this.currentMs);
   }
 
   set(date: Date | string): void {
-    this.current = new Date(date);
+    this.currentMs = FakeClock.toTimestamp(date);
   }
 
   advanceBy(ms: number): void {
-    this.current = new Date(this.current.getTime() + ms);
+    if (!Number.isFinite(ms)) {
+      throw new RangeError('Clock offset must be a finite number');
+    }
+
+    const next = new Date(this.currentMs + ms);
+    if (!Number.isFinite(next.getTime())) {
+      throw new RangeError('Clock timestamp is out of range');
+    }
+
+    this.currentMs = next.getTime();
+  }
+
+  advanceTo(date: Date | string): void {
+    const nextMs = FakeClock.toTimestamp(date);
+    if (nextMs < this.currentMs) {
+      throw new RangeError('Cannot advance clock to an earlier instant');
+    }
+
+    this.currentMs = nextMs;
+  }
+
+  private static toTimestamp(date: Date | string): number {
+    const timestamp =
+      date instanceof Date ? date.getTime() : new Date(date).getTime();
+
+    if (!Number.isFinite(timestamp)) {
+      throw new RangeError('Invalid date provided to FakeClock');
+    }
+
+    return timestamp;
   }
 }
