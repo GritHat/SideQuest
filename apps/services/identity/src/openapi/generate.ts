@@ -1,6 +1,6 @@
 /**
  * Writes openapi.json without a database or keys: the app is created in
- * preview mode, so no provider is instantiated. Run with `npm run openapi:generate`.
+ * preview mode, so no provider is instantiated. Run with `pnpm openapi:generate`.
  */
 import { writeFileSync } from 'node:fs';
 import { NestFactory } from '@nestjs/core';

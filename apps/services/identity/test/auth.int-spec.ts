@@ -283,7 +283,7 @@ describe('email verification', () => {
     mailbox.assertSent({ to: email }).link(/verify-email/).searchParams.get('token') ?? '';
 
   it('registration sends a single-use link that verifies the address', async () => {
-    const { account, login } = await registerAndLogin();
+    const { account } = await registerAndLogin();
     const sent = mailbox.assertSent({ to: account.email });
     expect(sent.subject).toMatch(/SideQuest/);
     expect(sent.link(/verify-email/).origin).toBe('http://localhost:5173');
@@ -299,7 +299,6 @@ describe('email verification', () => {
     const relogin = await http().post('/api/identity/login').send({ email: account.email, password: PASSWORD }).expect(200);
     const me = await http().get('/api/identity/me').set('Cookie', cookieHeader(relogin, 'sq_access')).expect(200);
     expect(me.body.emailVerified).toBe(true);
-    void login;
   });
 
   it('rejects unknown tokens (400 problem+json) and malformed bodies (400)', async () => {

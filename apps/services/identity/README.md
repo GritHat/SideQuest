@@ -8,22 +8,22 @@ Accounts, credentials, sessions and access tokens for SideQuest (see `docs/MANIF
 
 ## Requirements
 
-- Node.js 24 LTS (or ≥ 22.22.3) and npm
+- Node.js 24 LTS (`>= 24.0.0`) and pnpm (enable via `corepack enable`)
 - Docker, for PostgreSQL in development and for Testcontainers in integration tests
 
 ## Local setup
 
 ```bash
-# from the repository root: start PostgreSQL (port 5433, see infra/compose.yaml)
+# from the repository root: install workspace dependencies and start PostgreSQL (port 5433, see infra/compose.yaml)
+pnpm install --frozen-lockfile
 docker compose -f infra/compose.yaml up -d postgres
 
 cd apps/services/identity
 cp .env.example .env
-npm ci
-npm run keys:generate                 # keys/private.pem (0600) and keys/public.pem, git-ignored
-npx prisma migrate deploy             # creates the schema
-npx prisma db seed                    # demo accounts, safe to run again
-npm run start:dev
+pnpm keys:generate                    # keys/private.pem (0600) and keys/public.pem, git-ignored
+pnpm exec prisma migrate deploy       # creates the schema
+pnpm exec prisma db seed              # demo accounts, safe to run again
+pnpm start:dev
 ```
 
 The API listens on `http://localhost:3000/api/identity`. In development, Swagger UI is at `http://localhost:3000/api/identity/docs`.
@@ -78,11 +78,11 @@ All seeded accounts use the password `Password123!`, for local demos only.
 ## Quality checks
 
 ```bash
-npx tsc --noEmit                      # typecheck
-npm run lint                          # oxlint (type-aware)
-npm test                              # unit tests, no database
-npm run test:integration              # API and store contract tests on a real PostgreSQL
-npm run openapi:generate              # regenerate openapi.json (commit it with API changes)
+pnpm typecheck                        # typecheck (tsc --noEmit)
+pnpm lint                             # oxlint (type-aware)
+pnpm test                             # unit tests, no database
+pnpm test:integration                 # API and store contract tests on a real PostgreSQL
+pnpm openapi:generate                 # regenerate openapi.json (commit it with API changes)
 ```
 
 `test:integration` starts a disposable PostgreSQL with Testcontainers. To use an existing empty database instead, set `TEST_DATABASE_URL`; migrations are applied with `migrate deploy`.
