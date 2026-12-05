@@ -4,6 +4,9 @@ Persistent inbox, real-time delivery over SSE and the Engagement module (XP ledg
 
 - **Errors:** RFC 9457 `application/problem+json`.
 - **Identifiers & time:** UUIDv7 via `ID_GENERATOR` and UTC time via `CLOCK`.
+- **Persistence:** PostgreSQL through Prisma 7. The client is generated in `src/generated/prisma` (on `pnpm install`).
+  - `notifications`: the persistent inbox of each user. UUIDv7 ids sort by time, so the id is also the pagination cursor and the SSE `Last-Event-ID`.
+  - `inbox`: ids of the events already handled. An event and its effects are saved in one transaction, so redeliveries are no-ops.
 
 ## Requirements
 
@@ -34,5 +37,8 @@ The API listens on `http://localhost:3002/api/notifications`. In development, Sw
 pnpm typecheck                        # typecheck (tsc --noEmit)
 pnpm lint                             # oxlint (type-aware)
 pnpm test                             # unit tests, no database
+pnpm test:integration                 # PostgreSQL via Testcontainers (Docker), or TEST_DATABASE_URL
 pnpm openapi:generate                 # regenerate openapi.json (commit it with API changes)
 ```
+
+Schema changes: edit `prisma/schema.prisma`, then `pnpm exec prisma migrate dev --name <change>` and commit the migration. CI fails if they drift apart.
