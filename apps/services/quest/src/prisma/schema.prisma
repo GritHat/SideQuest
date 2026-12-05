@@ -1,0 +1,24 @@
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["postgresqlExtensions"]
+}
+
+datasource db {
+  provider   = "postgresql"
+  extensions = [postgis]
+}
+
+model OutboxEvent {
+  id               String    @id @default(uuid())
+  eventId          String    @unique @map("event_id")
+  eventType        String    @map("event_type")
+  aggregateId      String    @map("aggregate_id")
+  aggregateVersion Int       @map("aggregate_version")
+  correlationId    String?   @map("correlation_id")
+  payload          Json
+  occurredAt       DateTime  @map("occurred_at") @db.Timestamptz(6)
+  publishedAt      DateTime? @map("published_at") @db.Timestamptz(6)
+
+  @@index([publishedAt])
+  @@map("outbox")
+}
