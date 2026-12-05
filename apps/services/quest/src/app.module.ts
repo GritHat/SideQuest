@@ -8,6 +8,7 @@ import { ID_GENERATOR, UuidV7Generator } from './common/id-generator.js';
 import { ProblemDetailsFilter } from './common/problem-details.filter.js';
 import { envSchema } from './config/env.schema.js';
 import { HealthController } from './health/health.controller.js';
+import { PrismaModule } from './prisma/prisma.module.js';
 
 @Module({
   imports: [
@@ -16,6 +17,7 @@ import { HealthController } from './health/health.controller.js';
       validate: (config) => envSchema.parse(config),
     }),
     ThrottlerModule.forRoot([{ ttl: 60_000, limit: 100 }]),
+    PrismaModule,
   ],
   controllers: [HealthController],
   providers: [
