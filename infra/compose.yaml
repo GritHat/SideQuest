@@ -12,5 +12,19 @@ services:
     volumes:
       - identity_postgres_data:/var/lib/postgresql/data
 
+  quest-postgres:
+    image: postgis/postgis:17-3.5-alpine
+    container_name: sidequest-quest-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: quest
+      POSTGRES_PASSWORD: quest
+      POSTGRES_DB: quest
+    ports:
+      - "127.0.0.1:5434:5432"
+    volumes:
+      - quest_postgres_data:/var/lib/postgresql/data
+
 volumes:
   identity_postgres_data:
+  quest_postgres_data:
