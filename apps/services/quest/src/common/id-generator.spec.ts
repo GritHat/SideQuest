@@ -16,14 +16,14 @@ describe('UuidV7Generator', () => {
 });
 
 describe('FakeIdGenerator', () => {
-  it('returns a deterministic sequence from explicit IDs or sequential defaults', () => {
-    const explicit = new FakeIdGenerator(['quest-1', 'quest-2']);
-    expect(explicit.next()).toBe('quest-1');
-    expect(explicit.next()).toBe('quest-2');
-    expect(() => explicit.next()).toThrow('FakeIdGenerator exhausted');
+  it('returns predefined IDs in order, tracks generatedCount, and throws when exhausted', () => {
+    const generator = new FakeIdGenerator(['quest-1', 'quest-2']);
+    expect(generator.generatedCount).toBe(0);
 
-    const sequential = new FakeIdGenerator();
-    expect(sequential.next()).toBe('00000000-0000-7000-8000-000000000001');
-    expect(sequential.next()).toBe('00000000-0000-7000-8000-000000000002');
+    expect(generator.next()).toBe('quest-1');
+    expect(generator.next()).toBe('quest-2');
+    expect(generator.generatedCount).toBe(2);
+
+    expect(() => generator.next()).toThrow('FakeIdGenerator exhausted');
   });
 });
