@@ -76,3 +76,47 @@ jobs:
       - name: Integration tests (PostgreSQL via Testcontainers)
         working-directory: apps/services/identity
         run: pnpm test:integration
+
+  quest:
+  runs-on: ubuntu-24.04
+  defaults:
+    run:
+      working-directory: apps/services/quest
+      timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: quest_schema_check
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s 
+          --health-timeout 5s 
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: corepack enable pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm turbo run build --filter='@sidequest/quest^...'
+      - run: pnpm typecheck
+      - run: pnpm lint --deny-warnings
+      - run: pnpm test
+      - run: pnpm build
+      - name: Check openapi.json aggiornato
+        run: |
+          pnpm openapi:generate
+          git diff --exit-code openapi.json
+      - name: Check migrazioni allineate allo schema
+        env:
+          DATABASE_URL: postgresql://ci:ci@localhost:5432/quest_schema_check
+        run: |
+          pnpm exec prisma migrate deploy
+          pnpm exec prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code
+      - name: Integration tests
+          run: pnpm test:integration
