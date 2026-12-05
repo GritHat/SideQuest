@@ -1,0 +1,41 @@
+// The client is generated inside the package (not in node_modules/@prisma/client):
+// identity and quest generate their own clients too, and pnpm would share one copy.
+generator client {
+  provider               = "prisma-client"
+  output                 = "../src/generated/prisma"
+  moduleFormat           = "esm"
+  importFileExtension    = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+/// A message in a user's persistent inbox (manifesto §3: SSE replays the gap from here).
+/// `id` is a UUIDv7 from the IdGenerator: ordering by id is ordering by creation time,
+/// so it doubles as the pagination cursor and the SSE `Last-Event-ID`.
+/// `recipientId` is the identity user id: no foreign key across services (manifesto §0.3).
+model Notification {
+  id            String    @id @db.Uuid
+  recipientId   String    @db.Uuid
+  type          String
+  /// Rendering data only: never emails, tokens or secret objectives (manifesto §0.4).
+  payload       Json
+  /// The event that produced it: with recipientId it makes redelivery a no-op.
+  sourceEventId String    @db.Uuid
+  createdAt     DateTime  @db.Timestamptz(3)
+  readAt        DateTime? @db.Timestamptz(3)
+
+  @@unique([sourceEventId, recipientId])
+  @@index([recipientId, id(sort: Desc)])
+  @@map("notifications")
+}
+
+/// Idempotent consumer inbox (manifesto §3): one row per event already handled.
+model InboxEvent {
+  eventId     String   @id @db.Uuid
+  type        String
+  processedAt DateTime @db.Timestamptz(3)
+
+  @@map("inbox")
+}
