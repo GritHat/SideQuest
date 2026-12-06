@@ -29,6 +29,9 @@ export class FakeClock implements Clock {
     if (!Number.isFinite(ms)) {
       throw new RangeError('Clock offset must be a finite number');
     }
+    if (ms < 0) {
+      throw new RangeError('Clock offset must be non-negative');
+    }
 
     const next = new Date(this.currentMs + ms);
     if (!Number.isFinite(next.getTime())) {

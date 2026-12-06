@@ -26,13 +26,14 @@ describe('FakeClock', () => {
     expect(clock.now().toISOString()).toBe('2026-12-05T10:00:00.000Z');
   });
 
-  it('rejects invalid dates, non-finite offsets, and backwards advanceTo', () => {
+  it('rejects invalid dates, non-finite or negative offsets, and backwards advanceTo', () => {
     expect(() => new FakeClock('not-a-date')).toThrow(RangeError);
 
     const clock = new FakeClock('2026-12-05T10:00:00.000Z');
     expect(() => clock.set('not-a-date')).toThrow(RangeError);
     expect(() => clock.advanceBy(Number.NaN)).toThrow(RangeError);
     expect(() => clock.advanceBy(Number.POSITIVE_INFINITY)).toThrow(RangeError);
+    expect(() => clock.advanceBy(-1)).toThrow(RangeError);
     expect(() => clock.advanceTo('2026-12-05T09:59:59.000Z')).toThrow(
       RangeError,
     );
