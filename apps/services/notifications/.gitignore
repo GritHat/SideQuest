@@ -4,4 +4,4 @@
 *.tsbuildinfo
 .env
 .env.*.local
-/generated/prisma
+/src/generated

@@ -8,6 +8,9 @@ import { ID_GENERATOR, UuidV7Generator } from './common/id-generator.js';
 import { ProblemDetailsFilter } from './common/problem-details.filter.js';
 import { envSchema } from './config/env.schema.js';
 import { HealthController } from './health/health.controller.js';
+import { PrismaInbox } from './inbox/prisma-inbox.js';
+import { PrismaNotificationRepository } from './notifications/prisma-notification.repository.js';
+import { PrismaModule } from './prisma/prisma.module.js';
 
 @Module({
   imports: [
@@ -16,6 +19,7 @@ import { HealthController } from './health/health.controller.js';
       validate: (config) => envSchema.parse(config),
     }),
     ThrottlerModule.forRoot([{ ttl: 60_000, limit: 100 }]),
+    PrismaModule,
   ],
   controllers: [HealthController],
   providers: [
@@ -23,6 +27,8 @@ import { HealthController } from './health/health.controller.js';
     { provide: APP_FILTER, useClass: ProblemDetailsFilter },
     { provide: CLOCK, useClass: SystemClock },
     { provide: ID_GENERATOR, useClass: UuidV7Generator },
+    PrismaInbox,
+    PrismaNotificationRepository,
   ],
 })
 export class AppModule {}
