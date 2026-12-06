@@ -1,10 +1,13 @@
 packages:
-  - 'apps/services/*'
-  - 'apps/web'
-  - 'packages/*'
+  - apps/services/*
+  - apps/web
+  - packages/*
 
 onlyBuiltDependencies:
   - '@prisma/engines'
   - argon2
   - esbuild
   - prisma
+
+patchedDependencies:
+  '@nestjs/authentication@0.1.8': patches/@nestjs__authentication@0.1.8.patch
