@@ -1,6 +1,6 @@
 # SideQuest · Manifesto architetturale
 
-> **Stato:** approvato · **Versione:** 1.1 · **Data:** 24/11/2026
+> **Stato:** approvato · **Versione:** 1.2 · **Data:** 06/12/2026
 > **Fonti:** traccia ufficiale *SideQuest – Progetto Integrato 2026-2027* (prevale sempre); *SideQuest – Scelte architetturali* Draft v1.0 (le sue proposte qui diventano decisioni).
 > **Modalità:** progetto integrato (TECWEB + INGSW) · gruppo di 3 · **percorso anticipato** · pacchetti **D** (R16–R18) ed **E** (R19–R21) · 12 requisiti.
 
@@ -168,3 +168,4 @@ Una PR che viola il manifesto senza questo percorso **non si approva**, anche se
 |---|---|---|
 | 1.0 | 22/11/2026 | Prima versione: scelte definitive dalle opzioni del documento *Scelte architetturali* Draft v1.0, riallineate alla traccia ufficiale |
 | 1.1 | 24/11/2026 | ADR-19: merge commit al posto dello squash verso `development`; branch di lavoro persistenti e mai riscritti |
+| 1.2 | 06/12/2026 | ADR-20: migrazione firma access token JWT da RS256 a ML-DSA-44 (FIPS 204) e JWKS in formato AKP |
