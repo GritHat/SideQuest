@@ -104,7 +104,7 @@ Busta dell'evento come nel documento §12.2 (`eventId` UUIDv7, `occurredAt`, `pr
 
 - **Password:** Argon2id; lunghezza 12–128; confronto con hash fittizio per tempi costanti.
 - **Sessione:** refresh token opaco con rotazione e rilevamento del riuso. È salvato **in Postgres** (`sessions` + `refresh_tokens`, solo hash) tramite un `RefreshTokenStore` di `@nestjs/authentication` che supera `authenticationStoreContract({ concurrent: true })`. **Niente Redis.**
-- **Access token:** JWT **RS256** con `kid`, `iss` e `aud` obbligatori, **TTL 10 minuti**. Claim: `sub`, `roles`, `amr`, `jti`. **Niente email né dati personali.**
+- **Access token:** JWT **ML-DSA-44** (FIPS 204, crittografia post-quantum; vedi [ADR-20](adr/ADR-20-crittografia-post-quantum-jwt-ml-dsa.md)) con `kid`, `iss` e `aud` obbligatori, **TTL 10 minuti**. Claim: `sub`, `roles`, `amr`, `jti`. **Niente email né dati personali** (anche per mantenere il cookie `sq_access` sotto il limite di 4 KiB). Chiave pubblica esposta su `/.well-known/jwks.json` in formato JWK `AKP`.
 - **Cookie:** `HttpOnly`, `SameSite=Strict`, `Secure` in produzione.
   - `sq_access`: `Path=/api`, durata pari al TTL del token.
   - `sq_refresh`: `Path=/api/identity`, durata 30 giorni.
