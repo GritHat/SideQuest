@@ -3,6 +3,9 @@ import { envSchema } from './env.schema.js';
 const base = {
   DATABASE_URL:
     'postgresql://notifications:notifications@localhost:5433/notifications',
+  JWKS_URL: 'http://localhost:3000/.well-known/jwks.json',
+  JWT_ISSUER: 'sidequest-identity',
+  JWT_AUDIENCE: 'sidequest-api',
 };
 
 describe('envSchema', () => {
@@ -10,7 +13,7 @@ describe('envSchema', () => {
     expect(envSchema.parse(base)).toEqual({
       NODE_ENV: 'development',
       PORT: 3002,
-      DATABASE_URL: base.DATABASE_URL,
+      ...base,
       TRUSTED_ORIGINS: ['http://localhost:3002', 'http://localhost:5173'],
       TRUST_PROXY: false,
     });
@@ -45,5 +48,15 @@ describe('envSchema', () => {
     expect(envSchema.safeParse({ ...base, PORT: '-1' }).success).toBe(false);
     expect(envSchema.safeParse({ ...base, PORT: '3.14' }).success).toBe(false);
     expect(envSchema.safeParse({ ...base, PORT: 'abc' }).success).toBe(false);
+  });
+
+  it('requires the JWKS URL, issuer and audience of identity tokens', () => {
+    for (const key of ['JWKS_URL', 'JWT_ISSUER', 'JWT_AUDIENCE'] as const) {
+      const { [key]: _omitted, ...rest } = base;
+      expect(envSchema.safeParse(rest).success).toBe(false);
+    }
+    expect(
+      envSchema.safeParse({ ...base, JWKS_URL: 'not-a-url' }).success,
+    ).toBe(false);
   });
 });
