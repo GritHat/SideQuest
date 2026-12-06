@@ -129,6 +129,9 @@ importers:
 
   apps/services/notifications:
     dependencies:
+      '@nestjs/authentication':
+        specifier: ^0.1.8
+        version: 0.1.8(@nestjs/common@12.6.3(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@12.6.3)(reflect-metadata@0.2.2)(rxjs@7.8.2)
       '@nestjs/common':
         specifier: ^12.0.1
         version: 12.6.3(reflect-metadata@0.2.2)(rxjs@7.8.2)
@@ -199,6 +202,9 @@ importers:
       '@types/pg':
         specifier: ^8.23.1
         version: 8.23.1
+      '@types/supertest':
+        specifier: ^7.0.0
+        version: 7.2.1
       oxlint:
         specifier: ^1.58.0
         version: 1.95.0(oxlint-tsgolint@7.0.2009)
@@ -214,6 +220,9 @@ importers:
       source-map-support:
         specifier: ^0.5.21
         version: 0.5.21
+      supertest:
+        specifier: ^7.0.0
+        version: 7.3.2
       typescript:
         specifier: ^6.0.2
         version: 6.0.3

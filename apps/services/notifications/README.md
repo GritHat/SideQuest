@@ -30,6 +30,12 @@ The API listens on `http://localhost:3002/api/notifications`. In development, Sw
 | Method & path | Access | Description |
 | --- | --- | --- |
 | `GET /health` | Public | Health check |
+| `GET /inbox?limit=&cursor=` | Authenticated | The caller's notifications, newest first. `limit` 1–50 (default 20); pass `nextCursor` as `cursor` for the next page |
+| `GET /inbox/unread-count` | Authenticated | `{ count }` of unread notifications |
+| `POST /inbox/:id/read` | Authenticated | Marks one as read (204, idempotent); 404 if it is not the caller's |
+| `POST /inbox/read-all` | Authenticated | Marks all as read; returns `{ count }` |
+
+**Authentication.** The service only verifies tokens: it checks identity's RS256 access tokens locally against `JWKS_URL`, and requires the `iss`/`aud` values in `JWT_ISSUER`/`JWT_AUDIENCE`. The keys are cached and fetched again when a token has an unknown `kid`. The token comes from the `sq_access` cookie or from an `Authorization: Bearer` header. Identity must be running (or reachable at `JWKS_URL`) for authenticated calls.
 
 ## Quality checks
 
