@@ -1,8 +1,8 @@
 import { Injectable } from '@nestjs/common';
-import type { User as PrismaUser, UserStatus } from '@prisma/client';
+import type { Prisma, User as PrismaUser, UserStatus } from '@prisma/client';
 
 import { PrismaService } from '../prisma/prisma.service.js';
-import type { User } from './user.js';
+import type { Role, User } from './user.js';
 
 @Injectable()
 export class UsersRepository {
@@ -90,6 +90,41 @@ export class UsersRepository {
     return toUser(user);
   }
 
+  /** Newest first. `q` matches part of the nickname or of the email, case-insensitive. */
+  async search(filters: {
+    q?: string;
+    role?: Role;
+    status?: UserStatus;
+    limit: number;
+    offset: number;
+  }): Promise<{ items: User[]; total: number }> {
+    const where: Prisma.UserWhereInput = {
+      ...(filters.q && {
+        OR: [
+          { username: { contains: filters.q, mode: 'insensitive' } },
+          { email: { contains: filters.q, mode: 'insensitive' } },
+        ],
+      }),
+      ...(filters.role && { role: toPrismaRole(filters.role) }),
+      ...(filters.status && { status: filters.status }),
+    };
+    const [rows, total] = await this.prisma.$transaction([
+      this.prisma.user.findMany({
+        where,
+        orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+        take: filters.limit,
+        skip: filters.offset,
+      }),
+      this.prisma.user.count({ where }),
+    ]);
+    return { items: rows.map(toUser), total };
+  }
+
+  async updateRole(id: string, role: Role): Promise<User> {
+    const user = await this.prisma.user.update({ where: { id }, data: { role: toPrismaRole(role) } });
+    return toUser(user);
+  }
+
   async updateStatus(id: string, status: UserStatus): Promise<User> {
     const user = await this.prisma.user.update({
       where: { id },
@@ -131,6 +166,7 @@ export class UsersRepository {
 }
 
 
+const toPrismaRole = (role: Role) => role.toUpperCase() as PrismaUser['role'];
 const normalizeEmail = (email: string) => email.trim().normalize('NFC').toLowerCase();
 const normalizeUsername = (username: string) => username.trim();
 

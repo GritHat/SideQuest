@@ -20,3 +20,22 @@ export const updateProfileSchema = z
     message: 'Send at least one of username, firstName, lastName',
   });
 export type UpdateProfileDto = z.infer<typeof updateProfileSchema>;
+
+export const ROLES = ['user', 'moderator', 'admin'] as const;
+export const roleSchema = z.enum(ROLES);
+
+/** GET /admin/users (UC-01.7): a catalog, so limit/offset (manifesto §6). */
+export const searchUsersQuerySchema = z
+  .object({
+    /** Part of the nickname or of the email, case-insensitive. */
+    q: z.string().trim().min(1).max(100).optional(),
+    role: roleSchema.optional(),
+    status: z.enum(['ACTIVE', 'SUSPENDED', 'DISABLED']).optional(),
+    limit: z.coerce.number().int().min(1).max(50).default(20),
+    offset: z.coerce.number().int().min(0).default(0),
+  })
+  .strict();
+export type SearchUsersQuery = z.infer<typeof searchUsersQuerySchema>;
+
+export const changeRoleSchema = z.object({ role: roleSchema }).strict();
+export type ChangeRoleDto = z.infer<typeof changeRoleSchema>;
