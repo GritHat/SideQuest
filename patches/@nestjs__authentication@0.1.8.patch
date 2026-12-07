@@ -1,0 +1,128 @@
+diff --git a/dist/interfaces/jwt.interface.d.ts b/dist/interfaces/jwt.interface.d.ts
+index 9e43812ec27cea6ce9ec465d472614d3010cd6ba..2e371ae0d695698cc31e83ee67f26b29bb6ea9a5 100644
+--- a/dist/interfaces/jwt.interface.d.ts
++++ b/dist/interfaces/jwt.interface.d.ts
+@@ -4,7 +4,7 @@ import type { Duration } from './duration.interface.js';
+  * is rejected (untested here, and rare in practice). PS256/384/512 take an
+  * RSA key, as a JWKS publishes it; Node's `rsa-pss` key type is rejected.
+  */
+-export type JwsAlgorithm = 'HS256' | 'HS384' | 'HS512' | 'RS256' | 'RS384' | 'RS512' | 'PS256' | 'PS384' | 'PS512' | 'ES256' | 'ES384' | 'ES512' | 'EdDSA';
++export type JwsAlgorithm = 'HS256' | 'HS384' | 'HS512' | 'RS256' | 'RS384' | 'RS512' | 'PS256' | 'PS384' | 'PS512' | 'ES256' | 'ES384' | 'ES512' | 'EdDSA' | 'ML-DSA-44' | 'ML-DSA-65' | 'ML-DSA-87';
+ export interface JwtClaims {
+     iss?: string;
+     sub?: string;
+diff --git a/dist/jwt/jwks.client.js b/dist/jwt/jwks.client.js
+index 219b4ded360a253707a133b7535d55176eb8fff2..56b256947db3ee378735fd2e3c321dbd179b9370 100644
+--- a/dist/jwt/jwks.client.js
++++ b/dist/jwt/jwks.client.js
+@@ -5,6 +5,8 @@ import { ASYMMETRIC_ALGORITHMS } from './jws.util.js';
+ const LOOPBACK = new Set(['localhost', '127.0.0.1', '[::1]']);
+ /** The algorithm of each curve a JWK can name (`crv`, RFC 7518 §6.2.1.1). Other curves are skipped. */
+ const EC_ALGORITHMS = { 'P-256': 'ES256', 'P-384': 'ES384', 'P-521': 'ES512' };
++/** Post-quantum ML-DSA algorithms published as AKP JWKs (FIPS 204 / draft-ietf-cose-dilithium). */
++const ML_DSA_ALGORITHMS = new Set(['ML-DSA-44', 'ML-DSA-65', 'ML-DSA-87']);
+ /**
+  * What a JWK can verify, by its type and curve. An RSA key serves every RS and
+  * PS algorithm: its `alg`, when published, narrows that, and the verifier's
+@@ -20,6 +22,9 @@ function algorithmsFor(jwk) {
+     if (jwk.kty === 'OKP' && jwk.crv === 'Ed25519') {
+         return ['EdDSA'];
+     }
++    if (jwk.kty === 'AKP' && typeof jwk.alg === 'string' && ML_DSA_ALGORITHMS.has(jwk.alg)) {
++        return [jwk.alg];
++    }
+     return [];
+ }
+ /**
+@@ -130,8 +135,8 @@ export class JwksClient {
+                     if (algorithms.length === 0) {
+                         return [];
+                     }
+-                    // Only the public members are read; a JWKS that leaks `d` still yields a public key.
+-                    const { d: _d, p: _p, q: _q, dp: _dp, dq: _dq, qi: _qi, ...publicJwk } = jwk;
++                    // Only the public members are read; a JWKS that leaks `d` or `priv` still yields a public key.
++                    const { d: _d, p: _p, q: _q, dp: _dp, dq: _dq, qi: _qi, priv: _priv, ...publicJwk } = jwk;
+                     const key = createPublicKey({ key: publicJwk, format: 'jwk' });
+                     const kid = typeof jwk.kid === 'string' ? jwk.kid : undefined;
+                     const alg = typeof jwk.alg === 'string' ? jwk.alg : undefined;
+diff --git a/dist/jwt/jws.util.js b/dist/jwt/jws.util.js
+index 03aa7f624b79e9e06775bf62d711c35ca9142241..236235886dc18fc4fa19530ab98d4feb91d51e28 100644
+--- a/dist/jwt/jws.util.js
++++ b/dist/jwt/jws.util.js
+@@ -14,6 +14,9 @@ export const ASYMMETRIC_ALGORITHMS = [
+     'ES384',
+     'ES512',
+     'EdDSA',
++    'ML-DSA-44',
++    'ML-DSA-65',
++    'ML-DSA-87',
+ ];
+ /** `HS384` → `sha384`: the digest every algorithm but EdDSA names in its last three digits. */
+ const hashOf = (alg) => `sha${alg.slice(2)}`;
+@@ -23,6 +26,8 @@ const CURVES = { ES256: 'prime256v1', ES384: 'secp384r1', ES512: 'secp521r1' };
+ const CURVE_ALGORITHMS = { prime256v1: 'ES256', secp384r1: 'ES384', secp521r1: 'ES512' };
+ /** Raw r||s length: twice the curve's coordinate size (P-521's is 66 bytes, not 64). */
+ const ECDSA_SIGNATURE_BYTES = { ES256: 64, ES384: 96, ES512: 132 };
++/** FIPS 204 fixed signature byte lengths for ML-DSA parameter sets. */
++const ML_DSA_SIGNATURE_BYTES = { 'ML-DSA-44': 2420, 'ML-DSA-65': 3309, 'ML-DSA-87': 4627 };
+ const SEGMENT = /^[A-Za-z0-9_-]+$/;
+ const PEM = /-----BEGIN ([A-Z0-9 ]+)-----/g;
+ /**
+@@ -77,6 +82,12 @@ export function algorithmFor(key) {
+             return CURVE_ALGORITHMS[key.asymmetricKeyDetails?.namedCurve ?? ''];
+         case 'ed25519':
+             return 'EdDSA';
++        case 'ml-dsa-44':
++            return 'ML-DSA-44';
++        case 'ml-dsa-65':
++            return 'ML-DSA-65';
++        case 'ml-dsa-87':
++            return 'ML-DSA-87';
+         default:
+             return undefined;
+     }
+@@ -121,6 +132,12 @@ export function keyFits(alg, key, { allowShortSecret = false } = {}) {
+             return key.asymmetricKeyType === 'ec' && details?.namedCurve === CURVES[alg];
+         case 'EdDSA':
+             return key.asymmetricKeyType === 'ed25519';
++        case 'ML-DSA-44':
++            return key.asymmetricKeyType === 'ml-dsa-44';
++        case 'ML-DSA-65':
++            return key.asymmetricKeyType === 'ml-dsa-65';
++        case 'ML-DSA-87':
++            return key.asymmetricKeyType === 'ml-dsa-87';
+         default:
+             return false;
+     }
+@@ -141,6 +158,9 @@ const REQUIREMENTS = {
+     ES384: 'a P-384 key',
+     ES512: 'a P-521 key',
+     EdDSA: 'an Ed25519 key',
++    'ML-DSA-44': 'an ML-DSA-44 key',
++    'ML-DSA-65': 'an ML-DSA-65 key',
++    'ML-DSA-87': 'an ML-DSA-87 key',
+ };
+ /** HS256, HS384, HS512: signed and verified with the same secret, so no private key is involved. */
+ export const isHmac = (alg) => alg.startsWith('HS');
+@@ -212,6 +232,9 @@ export function signJws(header, payload, key, rules = {}) {
+             signature = cryptoSign(hashOf(alg), data, { key, dsaEncoding: 'ieee-p1363' });
+             break;
+         case 'EdDSA':
++        case 'ML-DSA-44':
++        case 'ML-DSA-65':
++        case 'ML-DSA-87':
+             signature = cryptoSign(null, data, key);
+             break;
+     }
+@@ -277,6 +300,11 @@ export function verifySignature(alg, key, decoded, rules = {}) {
+         case 'EdDSA':
+             valid = signature.length === 64 && cryptoVerify(null, signingInput, publicKey, signature);
+             break;
++        case 'ML-DSA-44':
++        case 'ML-DSA-65':
++        case 'ML-DSA-87':
++            valid = signature.length === ML_DSA_SIGNATURE_BYTES[alg] && cryptoVerify(null, signingInput, publicKey, signature);
++            break;
+         default:
+             valid = false;
+     }

@@ -27,7 +27,7 @@ import { ProblemDetailsFilter } from './common/problem-details.filter.js';
       useFactory: (config: ConfigService) => ({
         accessToken: {
           key: readFileSync(config.getOrThrow('JWT_PRIVATE_KEY_FILE'), 'utf8'),
-          alg: 'RS256',
+          alg: 'ML-DSA-44',
           kid: config.getOrThrow('JWT_KEY_ID'),
           issuer: config.getOrThrow('JWT_ISSUER'),
           audience: config.getOrThrow('JWT_AUDIENCE'),
