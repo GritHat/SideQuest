@@ -31,16 +31,16 @@ A fronte delle raccomandazioni di sicurezza verso la transizione alla crittograf
 
 ## Conseguenze
 
-- **Dimensione del cookie `sq_access`:** passa da ~600 byte (RS256) a ~3.650 byte (ML-DSA-44), restando entro il limite di 4.096 byte di RFC 6265. I payload degli access token devono restare minimali (`sub`, `roles`, `amr`, `jti`, `iss`, `aud`, `iat`, `exp`, senza dati personali), come già previsto dall'ADR-10.
+- **Dimensione del cookie `sq_access`:** passa da ~600 byte (RS256) a ~3.660 byte (ML-DSA-44, con `Secure` e ruoli estesi), lasciando un margine residuo di circa **430 byte** prima del limite di 4.096 byte di RFC 6265. I payload degli access token devono restare minimali (`sub`, `roles`, `amr`, `jti`, `iss`, `aud`, `iat`, `exp`, senza dati personali), come già previsto dall'ADR-10, e **ogni nuovo claim** introdotto nell'access token va verificato rispetto a questo margine.
 - **Requisito di runtime:** tutti gli ambienti (sviluppo, CI, container di produzione) devono usare Node.js `>= 24.7.0` con OpenSSL `>= 3.5` (supporto nativo ML-DSA in `node:crypto`).
 - **Manutenzione della patch:** agli aggiornamenti di `@nestjs/authentication` va verificato se upstream ha aggiunto ML-DSA; in caso contrario la patch in `patches/` va riallineata alla nuova versione.
 - **Rigenerazione chiavi locali:** gli sviluppatori con chiavi RSA esistenti in `apps/services/identity/keys/` devono rigenerarle con `pnpm --filter @sidequest/identity keys:generate`.
 
 ## Prova verificabile
 
-- Patch applicata e tracciata: `patches/@nestjs__authentication@0.1.8.patch` registrata in `package.json` (`pnpm.patchedDependencies`).
+- Patch applicata e tracciata: `patches/@nestjs__authentication@0.1.8.patch` registrata in `pnpm-workspace.yaml` (`patchedDependencies`).
 - Script chiavi: `apps/services/identity/scripts/generate-keys.mjs` genera una coppia `ml-dsa-44` (PKCS#8 / SPKI PEM).
 - Test di integrazione in `apps/services/identity/test/auth.int-spec.ts`:
-  - verifica header `{ alg: 'ML-DSA-44', kid: 'test-key' }` e dimensione del cookie `sq_access` `< 4096` byte;
+  - verifica header `{ alg: 'ML-DSA-44', kid: 'test-key' }` e dimensione del cookie `sq_access` `< 4096` byte anche nel caso peggiore (ruolo `moderator` e attributo `Secure`);
   - verifica `GET /.well-known/jwks.json` con `{ kty: 'AKP', alg: 'ML-DSA-44', use: 'sig', pub }` e assenza di `priv`;
   - verifica end-to-end del token tramite `JwksClient` + `JwtVerifier` di `@nestjs/authentication` e rifiuto di token manomessi.
