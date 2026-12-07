@@ -190,7 +190,7 @@ export class MissionsService {
     input: NonNullable<CreateMissionInputDto['objectives']>[number],
   ): Objective {
     return {
-      id: input.id ?? this.idGenerator.next(),
+      id: this.idGenerator.next(),
       order: input.order,
       title: input.title,
       description: input.description,

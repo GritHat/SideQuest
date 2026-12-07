@@ -3,16 +3,28 @@ import type { Mission } from '../domain/mission.js';
 import {
   APPROXIMATE_ZONE_RADIUS_METERS,
   EVIDENCE_FORMATS,
+  MAX_OBJECTIVE_COUNT,
+  MAX_SECRET_DURATION_MINUTES,
   MISSION_DIFFICULTIES,
   MISSION_MODES,
   MISSION_STATUSES,
   OBJECTIVE_KINDS,
 } from '../domain/mission.types.js';
 
-export const geoPointSchema = z.object({
-  lat: z.number().min(-90).max(90),
-  lng: z.number().min(-180).max(180),
-});
+export const MAX_TITLE_LENGTH = 120;
+export const MAX_PRESENTATION_LENGTH = 2_000;
+export const MAX_CATEGORY_LENGTH = 60;
+export const MAX_EQUIPMENT_NOTES_LENGTH = 500;
+export const MAX_OBJECTIVE_TITLE_LENGTH = 120;
+export const MAX_OBJECTIVE_DESCRIPTION_LENGTH = 2_000;
+export const MAX_INVALIDATION_REASON_LENGTH = 500;
+
+export const geoPointSchema = z
+  .object({
+    lat: z.number().min(-90).max(90),
+    lng: z.number().min(-180).max(180),
+  })
+  .strict();
 
 export const approximateZoneSchema = z.object({
   centerLat: z.number().min(-90).max(90),
@@ -20,19 +32,22 @@ export const approximateZoneSchema = z.object({
   radiusMeters: z.literal(APPROXIMATE_ZONE_RADIUS_METERS),
 });
 
-export const availabilityWindowSchema = z.object({
-  startsAt: z.iso.datetime().nullable(),
-  endsAt: z.iso.datetime().nullable(),
-});
+export const availabilityWindowSchema = z
+  .object({
+    startsAt: z.iso.datetime().nullable(),
+    endsAt: z.iso.datetime().nullable(),
+  })
+  .strict();
 
-export const objectiveInputSchema = z.object({
-  id: z.string().min(1).optional(),
-  order: z.number().int().min(1),
-  title: z.string().trim().min(1),
-  description: z.string().trim().min(1),
-  kind: z.enum(OBJECTIVE_KINDS),
-  evidenceFormat: z.enum(EVIDENCE_FORMATS).nullable().default(null),
-});
+export const objectiveInputSchema = z
+  .object({
+    order: z.number().int().min(1).max(MAX_OBJECTIVE_COUNT),
+    title: z.string().trim().min(1).max(MAX_OBJECTIVE_TITLE_LENGTH),
+    description: z.string().trim().min(1).max(MAX_OBJECTIVE_DESCRIPTION_LENGTH),
+    kind: z.enum(OBJECTIVE_KINDS),
+    evidenceFormat: z.enum(EVIDENCE_FORMATS).nullable().default(null),
+  })
+  .strict();
 
 export const objectiveViewSchema = z.object({
   id: z.string(),
@@ -43,28 +58,48 @@ export const objectiveViewSchema = z.object({
   evidenceFormat: z.enum(EVIDENCE_FORMATS).nullable(),
 });
 
-export const createMissionInputSchema = z.object({
-  title: z.string().trim().optional(),
-  presentation: z.string().trim().optional(),
-  category: z.string().trim().optional(),
-  difficulty: z.enum(MISSION_DIFFICULTIES),
-  mode: z.enum(MISSION_MODES),
-  durationMinutes: z.number().int().nullable().optional(),
-  location: geoPointSchema.nullable().optional(),
-  availabilityWindow: availabilityWindowSchema.optional(),
-  equipmentNotes: z.string().trim().nullable().optional(),
-  objectives: z.array(objectiveInputSchema).optional(),
-});
+export const createMissionInputSchema = z
+  .object({
+    title: z.string().trim().max(MAX_TITLE_LENGTH).optional(),
+    presentation: z.string().trim().max(MAX_PRESENTATION_LENGTH).optional(),
+    category: z.string().trim().max(MAX_CATEGORY_LENGTH).optional(),
+    difficulty: z.enum(MISSION_DIFFICULTIES),
+    mode: z.enum(MISSION_MODES),
+    durationMinutes: z
+      .number()
+      .int()
+      .min(1)
+      .max(MAX_SECRET_DURATION_MINUTES)
+      .nullable()
+      .optional(),
+    location: geoPointSchema.nullable().optional(),
+    availabilityWindow: availabilityWindowSchema.optional(),
+    equipmentNotes: z
+      .string()
+      .trim()
+      .max(MAX_EQUIPMENT_NOTES_LENGTH)
+      .nullable()
+      .optional(),
+    objectives: z
+      .array(objectiveInputSchema)
+      .max(MAX_OBJECTIVE_COUNT)
+      .optional(),
+  })
+  .strict();
 
 export type CreateMissionInputDto = z.infer<typeof createMissionInputSchema>;
 
-export const updateMissionInputSchema = createMissionInputSchema.partial();
+export const updateMissionInputSchema = createMissionInputSchema
+  .partial()
+  .strict();
 
 export type UpdateMissionInputDto = z.infer<typeof updateMissionInputSchema>;
 
-export const invalidateMissionInputSchema = z.object({
-  reason: z.string().trim().min(1),
-});
+export const invalidateMissionInputSchema = z
+  .object({
+    reason: z.string().trim().min(1).max(MAX_INVALIDATION_REASON_LENGTH),
+  })
+  .strict();
 
 export type InvalidateMissionInputDto = z.infer<
   typeof invalidateMissionInputSchema

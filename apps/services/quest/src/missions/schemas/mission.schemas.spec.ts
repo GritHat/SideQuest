@@ -6,8 +6,17 @@ import {
 import {
   createMissionInputSchema,
   invalidateMissionInputSchema,
+  MAX_CATEGORY_LENGTH,
+  MAX_EQUIPMENT_NOTES_LENGTH,
+  MAX_INVALIDATION_REASON_LENGTH,
+  MAX_OBJECTIVE_DESCRIPTION_LENGTH,
+  MAX_OBJECTIVE_TITLE_LENGTH,
+  MAX_PRESENTATION_LENGTH,
+  MAX_TITLE_LENGTH,
+  objectiveInputSchema,
   toMissionAuthorView,
   toMissionPublicView,
+  updateMissionInputSchema,
 } from './mission.schemas.js';
 
 const NOW = new Date('2026-12-07T10:00:00.000Z');
@@ -111,7 +120,15 @@ describe('mission.schemas (RNF-03 / A-22)', () => {
     expect(authorView.publishedAt).toBe(NOW.toISOString());
   });
 
-  it('validates create and invalidate input DTOs', () => {
+  it('validates create, update and invalidate input DTOs with bounds and strict mode', () => {
+    const validObjective = {
+      order: 1,
+      title: 'Reach the square',
+      description: 'Walk to Piazza Maggiore',
+      kind: 'SELF_REPORTED' as const,
+      evidenceFormat: null,
+    };
+
     expect(
       createMissionInputSchema.safeParse({
         difficulty: 'EASY',
@@ -120,13 +137,118 @@ describe('mission.schemas (RNF-03 / A-22)', () => {
       }).success,
     ).toBe(false);
 
+    // Unknown fields and client-supplied objective IDs must be rejected (.strict()).
     expect(
-      invalidateMissionInputSchema.safeParse({ reason: '   ' }).success,
+      createMissionInputSchema.safeParse({
+        difficulty: 'EASY',
+        mode: 'ORDINARY',
+        unexpectedField: true,
+      }).success,
+    ).toBe(false);
+    expect(
+      updateMissionInputSchema.safeParse({
+        title: 'Valid',
+        unexpectedField: true,
+      }).success,
+    ).toBe(false);
+    expect(
+      objectiveInputSchema.safeParse({
+        ...validObjective,
+        id: 'not-a-uuid',
+      }).success,
+    ).toBe(false);
+    expect(
+      invalidateMissionInputSchema.safeParse({
+        reason: 'Policy violation',
+        extra: 1,
+      }).success,
+    ).toBe(false);
+
+    // Length, array size and duration bounds.
+    expect(
+      createMissionInputSchema.safeParse({
+        difficulty: 'EASY',
+        mode: 'ORDINARY',
+        title: 'a'.repeat(MAX_TITLE_LENGTH + 1),
+      }).success,
+    ).toBe(false);
+    expect(
+      createMissionInputSchema.safeParse({
+        difficulty: 'EASY',
+        mode: 'ORDINARY',
+        presentation: 'a'.repeat(MAX_PRESENTATION_LENGTH + 1),
+      }).success,
+    ).toBe(false);
+    expect(
+      createMissionInputSchema.safeParse({
+        difficulty: 'EASY',
+        mode: 'ORDINARY',
+        category: 'a'.repeat(MAX_CATEGORY_LENGTH + 1),
+      }).success,
+    ).toBe(false);
+    expect(
+      createMissionInputSchema.safeParse({
+        difficulty: 'EASY',
+        mode: 'ORDINARY',
+        equipmentNotes: 'a'.repeat(MAX_EQUIPMENT_NOTES_LENGTH + 1),
+      }).success,
+    ).toBe(false);
+    expect(
+      createMissionInputSchema.safeParse({
+        difficulty: 'EASY',
+        mode: 'ORDINARY',
+        objectives: Array.from({ length: 11 }, (_, i) => ({
+          ...validObjective,
+          order: i + 1,
+        })),
+      }).success,
+    ).toBe(false);
+    expect(
+      createMissionInputSchema.safeParse({
+        difficulty: 'EASY',
+        mode: 'SECRET_TIMED',
+        durationMinutes: 0,
+      }).success,
+    ).toBe(false);
+    expect(
+      createMissionInputSchema.safeParse({
+        difficulty: 'EASY',
+        mode: 'SECRET_TIMED',
+        durationMinutes: 241,
+      }).success,
+    ).toBe(false);
+    expect(
+      objectiveInputSchema.safeParse({
+        ...validObjective,
+        title: 'a'.repeat(MAX_OBJECTIVE_TITLE_LENGTH + 1),
+      }).success,
+    ).toBe(false);
+    expect(
+      objectiveInputSchema.safeParse({
+        ...validObjective,
+        description: 'a'.repeat(MAX_OBJECTIVE_DESCRIPTION_LENGTH + 1),
+      }).success,
+    ).toBe(false);
+    expect(
+      invalidateMissionInputSchema.safeParse({
+        reason: 'a'.repeat(MAX_INVALIDATION_REASON_LENGTH + 1),
+      }).success,
     ).toBe(false);
 
     expect(
+      invalidateMissionInputSchema.safeParse({ reason: '   ' }).success,
+    ).toBe(false);
+    expect(
       invalidateMissionInputSchema.safeParse({ reason: 'Policy violation' })
         .success,
+    ).toBe(true);
+    expect(
+      createMissionInputSchema.safeParse({
+        difficulty: 'MEDIUM',
+        mode: 'SECRET_TIMED',
+        durationMinutes: 30,
+        objectives: [validObjective],
+      }).success,
     ).toBe(true);
   });
 });
