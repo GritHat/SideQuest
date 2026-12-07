@@ -25,6 +25,10 @@ export class UserPolicy implements PolicyBefore<User, Ability<UserPolicy>> {
     return user !== null;
   }
 
+  updateSelf(user: User | null): boolean {
+    return user !== null;
+  }
+
   manage(_user: User | null): boolean {
     return false;
   }

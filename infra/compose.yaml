@@ -1,30 +1,47 @@
+# Local infrastructure (manifesto §2, §3): one PostgreSQL server with one database
+# and one user per service, and NATS JetStream for the events between services.
+#
+#   docker compose -f infra/compose.yaml up -d
+#
+# Dev-only credentials: each service user can only connect to its own database.
 services:
   postgres:
-    image: postgres:16-alpine
-    container_name: sidequest-identity-postgres
-    restart: unless-stopped
-    environment:
-      POSTGRES_USER: sidequest
-      POSTGRES_PASSWORD: sidequest
-      POSTGRES_DB: sidequest_identity
-    ports:
-      - "127.0.0.1:5433:5432"
-    volumes:
-      - identity_postgres_data:/var/lib/postgresql/data
-
-  quest-postgres:
     image: postgis/postgis:17-3.5-alpine
-    container_name: sidequest-quest-postgres
+    container_name: sidequest-postgres
     restart: unless-stopped
     environment:
-      POSTGRES_USER: quest
-      POSTGRES_PASSWORD: quest
-      POSTGRES_DB: quest
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: postgres
     ports:
-      - "127.0.0.1:5434:5432"
+      - '127.0.0.1:5433:5432'
     volumes:
-      - quest_postgres_data:/var/lib/postgresql/data
+      - postgres_data:/var/lib/postgresql/data
+      # Runs only on the first start, when the data volume is empty.
+      - ./postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U postgres -d postgres']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  nats:
+    image: nats:2.11-alpine
+    container_name: sidequest-nats
+    restart: unless-stopped
+    # -js: JetStream on, -sd: where streams are stored, -m: monitoring port (health check).
+    command: ['-js', '-sd', '/data', '-m', '8222']
+    ports:
+      - '127.0.0.1:4222:4222'
+      - '127.0.0.1:8222:8222'
+    volumes:
+      - nats_data:/data
+    healthcheck:
+      test: ['CMD-SHELL', 'wget -q -O /dev/null http://127.0.0.1:8222/healthz?js-enabled-only=true']
+      interval: 5s
+      timeout: 5s
+      retries: 10
 
 volumes:
-  identity_postgres_data:
-  quest_postgres_data:
+  postgres_data:
+  nats_data:

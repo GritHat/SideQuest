@@ -13,6 +13,8 @@ import { UserPolicy } from './user.policy.js';
 const makeUser = (id: string, roles: User['roles'] = ['user']): User => ({
   id,
   username: id,
+  firstName: null,
+  lastName: null,
   email: `${id}@sidequest.test`,
   emailVerified: true,
   status: 'ACTIVE',

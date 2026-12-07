@@ -12,11 +12,11 @@ Missions, objectives, attempts, evidence and discovery for SideQuest (see `docs/
 ## Local setup
 
 ```bash
-# from the repository root: install workspace dependencies
+# from the repository root: install workspace dependencies and start PostgreSQL + PostGIS (see infra/README.md)
 pnpm install --frozen-lockfile
+docker compose -f infra/compose.yaml up -d postgres
 
-# start the quest PostgreSQL/PostGIS database
-docker compose -f infra/compose.yaml up -d quest-postgres
+# The shared postgres service initializes the quest database and PostGIS.
 
 cd apps/services/quest
 cp .env.example .env
