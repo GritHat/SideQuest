@@ -221,6 +221,42 @@ describe('authorization', () => {
   });
 });
 
+describe('profile (PATCH /me, UC-01.5)', () => {
+  const patchMe = (login: request.Response) =>
+    http().patch('/api/identity/me').set('Cookie', cookieHeader(login, 'sq_access'));
+
+  it('changes nickname and personal details, and GET /me shows them', async () => {
+    const { login } = await registerAndLogin();
+    const username = `renamed_${randomUUID().slice(0, 8)}`;
+    const res = await patchMe(login).send({ username, firstName: ' Ada ', lastName: 'Lovelace' }).expect(200);
+    expect(res.body).toMatchObject({ username, firstName: 'Ada', lastName: 'Lovelace' });
+    expect(res.body).not.toHaveProperty('passwordHash');
+
+    await patchMe(login).send({ lastName: null }).expect(200);
+    const me = await http().get('/api/identity/me').set('Cookie', cookieHeader(login, 'sq_access')).expect(200);
+    expect(me.body).toMatchObject({ username, firstName: 'Ada', lastName: null });
+  });
+
+  it('answers 409 for a nickname someone else has, and changes nothing', async () => {
+    const taken = await registerAndLogin();
+    const { account, login } = await registerAndLogin();
+    await patchMe(login).send({ username: taken.account.username, firstName: 'X' }).expect(409);
+    const me = await http().get('/api/identity/me').set('Cookie', cookieHeader(login, 'sq_access')).expect(200);
+    expect(me.body).toMatchObject({ username: account.username, firstName: null });
+  });
+
+  it('answers 400 for an empty body, or for fields that have their own flow (email, role)', async () => {
+    const { login } = await registerAndLogin();
+    await patchMe(login).send({}).expect(400);
+    await patchMe(login).send({ email: 'other@sidequest.test' }).expect(400);
+    await patchMe(login).send({ role: 'ADMIN' }).expect(400);
+  });
+
+  it('answers 401 without a session', async () => {
+    await http().patch('/api/identity/me').send({ firstName: 'Ada' }).expect(401);
+  });
+});
+
 describe('cross-cutting protections', () => {
   it('rejects a state-changing request from a foreign origin (CSRF) with 403', async () => {
     const account = newAccount();
