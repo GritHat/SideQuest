@@ -1,0 +1,78 @@
+import type { AttemptStatus } from './attempt.types.js';
+
+export type AttemptErrorCode =
+  | 'ATTEMPT_NOT_FOUND'
+  | 'FORBIDDEN_ATTEMPT_ACTION'
+  | 'MISSION_UNAVAILABLE'
+  | 'ATTEMPT_ALREADY_EXISTS'
+  | 'ATTEMPT_EXPIRED'
+  | 'INVALID_ATTEMPT_TRANSITION';
+
+export abstract class AttemptError extends Error {
+  abstract readonly code: AttemptErrorCode;
+
+  constructor(message: string) {
+    super(message);
+    this.name = new.target.name;
+  }
+}
+
+export class AttemptNotFoundError extends AttemptError {
+  readonly code = 'ATTEMPT_NOT_FOUND' as const;
+
+  constructor(attemptId: string) {
+    super(`Attempt "${attemptId}" not found`);
+  }
+}
+
+export class ForbiddenAttemptActionError extends AttemptError {
+  readonly code = 'FORBIDDEN_ATTEMPT_ACTION' as const;
+
+  constructor(attemptId: string, action: string) {
+    super(`Forbidden to perform "${action}" on attempt "${attemptId}"`);
+  }
+}
+
+export class MissionUnavailableError extends AttemptError {
+  readonly code = 'MISSION_UNAVAILABLE' as const;
+
+  constructor(missionId: string, reason: string) {
+    super(`Mission "${missionId}" is unavailable: ${reason}`);
+  }
+}
+
+/**
+ * Raised when an explorer already has an attempt for the same mission (A-02, UC-04.1 ext. 6a).
+ * Carries `attemptId` and `acceptedAt` so the client can redirect to the existing attempt.
+ */
+export class AttemptAlreadyExistsError extends AttemptError {
+  readonly code = 'ATTEMPT_ALREADY_EXISTS' as const;
+
+  constructor(
+    readonly missionId: string,
+    readonly attemptId: string,
+    readonly acceptedAt: Date,
+  ) {
+    super(
+      `Attempt "${attemptId}" already exists for mission "${missionId}" (started at ${acceptedAt.toISOString()})`,
+    );
+  }
+}
+
+export class AttemptExpiredError extends AttemptError {
+  readonly code = 'ATTEMPT_EXPIRED' as const;
+
+  constructor(attemptId: string) {
+    super(`Attempt "${attemptId}" has already expired`);
+  }
+}
+
+export class InvalidAttemptTransitionError extends AttemptError {
+  readonly code = 'INVALID_ATTEMPT_TRANSITION' as const;
+
+  constructor(attemptId: string, fromStatus: AttemptStatus, action: string) {
+    super(
+      `Attempt "${attemptId}" cannot perform "${action}" from status ${fromStatus}`,
+    );
+  }
+}
