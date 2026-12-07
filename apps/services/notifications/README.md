@@ -10,7 +10,7 @@ Persistent inbox, real-time delivery over SSE and the Engagement module (XP ledg
 
 ## Requirements
 
-- Node.js 24 LTS (`>= 24.0.0`) and pnpm (enable via `corepack enable`)
+- Node.js 24 LTS (`>= 24.7.0`, OpenSSL `>= 3.5` for native `node:crypto` ML-DSA support) and pnpm (enable via `corepack enable`)
 
 ## Local setup
 
@@ -33,11 +33,14 @@ The API listens on `http://localhost:3002/api/notifications`. In development, Sw
 | --- | --- | --- |
 | `GET /health` | Public | Health check |
 | `GET /inbox?limit=&cursor=` | Authenticated | The caller's notifications, newest first. `limit` 1–50 (default 20); pass `nextCursor` as `cursor` for the next page |
+| `GET /inbox/stream` | Authenticated | Real-time notifications as server-sent events (`EventSource`); replays the gap after `Last-Event-ID` |
 | `GET /inbox/unread-count` | Authenticated | `{ count }` of unread notifications |
 | `POST /inbox/:id/read` | Authenticated | Marks one as read (204, idempotent); 404 if it is not the caller's |
 | `POST /inbox/read-all` | Authenticated | Marks all as read; returns `{ count }` |
 
-**Authentication.** The service only verifies tokens: it checks identity's RS256 access tokens locally against `JWKS_URL`, and requires the `iss`/`aud` values in `JWT_ISSUER`/`JWT_AUDIENCE`. The keys are cached and fetched again when a token has an unknown `kid`. The token comes from the `sq_access` cookie or from an `Authorization: Bearer` header. Identity must be running (or reachable at `JWKS_URL`) for authenticated calls.
+**Authentication.** The service only verifies tokens: it checks identity's post-quantum ML-DSA-44 access tokens locally against `JWKS_URL` (AKP JWKS), and requires the `iss`/`aud` values in `JWT_ISSUER`/`JWT_AUDIENCE`. The keys are cached and fetched again when a token has an unknown `kid`. The token comes from the `sq_access` cookie or from an `Authorization: Bearer` header. Identity must be running (or reachable at `JWKS_URL`) for authenticated calls.
+
+**Real time.** `GET /inbox/stream` keeps a `text/event-stream` open. Each stored notification arrives as a `notification` event whose `id` is the notification id and whose `data` is the notification as in `GET /inbox`; a `ping` event every 25 seconds keeps proxies from closing it. When the browser reconnects it sends `Last-Event-ID`, and the notifications stored after it are sent first, so nothing is lost while the connection was down. A new `EventSource` sends no header, so when the SPA opens the stream again itself it passes the last id it saw as `?lastEventId=`. The stream ends when the access token expires (at most 10 minutes): the SPA refreshes the session and opens it again, so a suspended account stops receiving within the token lifetime.
 
 ## Quality checks
 

@@ -1,14 +1,28 @@
-import { Controller, Get, HttpCode, Param, Post, Query } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Headers,
+  HttpCode,
+  type MessageEvent,
+  Param,
+  Post,
+  Query,
+  Sse,
+} from '@nestjs/common';
 import { CurrentUser } from '@nestjs/authentication';
 import {
   ApiBadRequestResponse,
   ApiCookieAuth,
   ApiNoContentResponse,
   ApiNotFoundResponse,
+  ApiHeader,
   ApiOkResponse,
+  ApiProduces,
+  ApiQuery,
   ApiTags,
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
+import type { Observable } from 'rxjs';
 
 import type { AuthUser } from '../auth/jwt-auth.provider.js';
 import {
@@ -18,6 +32,7 @@ import {
   notificationIdSchema,
   notificationPageSchema,
 } from './notification.schemas.js';
+import { NotificationStreamService } from './notification-stream.service.js';
 import { NotificationsService } from './notifications.service.js';
 
 /** The signed-in user's inbox. Every route requires authentication (global guard). */
@@ -28,7 +43,10 @@ import { NotificationsService } from './notifications.service.js';
 })
 @Controller('inbox')
 export class NotificationsController {
-  constructor(private readonly notifications: NotificationsService) {}
+  constructor(
+    private readonly notifications: NotificationsService,
+    private readonly notificationStream: NotificationStreamService,
+  ) {}
 
   @Get()
   @ApiOkResponse({
@@ -42,6 +60,41 @@ export class NotificationsController {
     query: ListNotificationsQuery,
   ) {
     return this.notifications.list(user.id, query);
+  }
+
+  @Sse('stream')
+  @ApiProduces('text/event-stream')
+  @ApiHeader({
+    name: 'Last-Event-ID',
+    required: false,
+    description:
+      'Sent by the browser on reconnection: the notifications stored after it are replayed first',
+  })
+  @ApiQuery({
+    name: 'lastEventId',
+    required: false,
+    description:
+      'The same, for a stream the SPA opens again itself (a new EventSource sends no Last-Event-ID). The header wins.',
+  })
+  @ApiOkResponse({
+    description:
+      'Server-sent events: `notification` (id = notification id, data = the notification as in the list) ' +
+      'and `ping` every 25 s. The stream ends when the access token expires; reconnect after a refresh.',
+  })
+  stream(
+    @CurrentUser() user: AuthUser,
+    @Headers('last-event-id') lastEventId?: string,
+    @Query('lastEventId') lastEventIdQuery?: string,
+  ): Observable<MessageEvent> {
+    // A malformed id cannot come from us: ignore it rather than break the reconnection.
+    const after = notificationIdSchema.safeParse(
+      lastEventId ?? lastEventIdQuery,
+    );
+    return this.notificationStream.stream(
+      user.id,
+      after.success ? after.data : undefined,
+      user.expiresAt,
+    );
   }
 
   @Get('unread-count')
