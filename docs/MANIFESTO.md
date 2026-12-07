@@ -1,6 +1,6 @@
 # SideQuest · Manifesto architetturale
 
-> **Stato:** approvato · **Versione:** 1.1 · **Data:** 24/11/2026
+> **Stato:** approvato · **Versione:** 1.2 · **Data:** 06/12/2026
 > **Fonti:** traccia ufficiale *SideQuest – Progetto Integrato 2026-2027* (prevale sempre); *SideQuest – Scelte architetturali* Draft v1.0 (le sue proposte qui diventano decisioni).
 > **Modalità:** progetto integrato (TECWEB + INGSW) · gruppo di 3 · **percorso anticipato** · pacchetti **D** (R16–R18) ed **E** (R19–R21) · 12 requisiti.
 
@@ -104,7 +104,7 @@ Busta dell'evento come nel documento §12.2 (`eventId` UUIDv7, `occurredAt`, `pr
 
 - **Password:** Argon2id; lunghezza 12–128; confronto con hash fittizio per tempi costanti.
 - **Sessione:** refresh token opaco con rotazione e rilevamento del riuso. È salvato **in Postgres** (`sessions` + `refresh_tokens`, solo hash) tramite un `RefreshTokenStore` di `@nestjs/authentication` che supera `authenticationStoreContract({ concurrent: true })`. **Niente Redis.**
-- **Access token:** JWT **RS256** con `kid`, `iss` e `aud` obbligatori, **TTL 10 minuti**. Claim: `sub`, `roles`, `amr`, `jti`. **Niente email né dati personali.**
+- **Access token:** JWT **ML-DSA-44** (FIPS 204, crittografia post-quantum; vedi [ADR-20](adr/ADR-20-crittografia-post-quantum-jwt-ml-dsa.md)) con `kid`, `iss` e `aud` obbligatori, **TTL 10 minuti**. Claim: `sub`, `roles`, `amr`, `jti`. **Niente email né dati personali** (con la firma ML-DSA-44 il cookie `sq_access` lascia ~430 byte di margine prima del limite di 4 KiB: ogni nuovo claim va verificato rispetto a questo margine). Chiave pubblica esposta su `/.well-known/jwks.json` in formato JWK `AKP`.
 - **Cookie:** `HttpOnly`, `SameSite=Strict`, `Secure` in produzione.
   - `sq_access`: `Path=/api`, durata pari al TTL del token.
   - `sq_refresh`: `Path=/api/identity`, durata 30 giorni.
@@ -168,3 +168,4 @@ Una PR che viola il manifesto senza questo percorso **non si approva**, anche se
 |---|---|---|
 | 1.0 | 22/11/2026 | Prima versione: scelte definitive dalle opzioni del documento *Scelte architetturali* Draft v1.0, riallineate alla traccia ufficiale |
 | 1.1 | 24/11/2026 | ADR-19: merge commit al posto dello squash verso `development`; branch di lavoro persistenti e mai riscritti |
+| 1.2 | 06/12/2026 | ADR-20: migrazione firma access token JWT da RS256 a ML-DSA-44 (FIPS 204) e JWKS in formato AKP |

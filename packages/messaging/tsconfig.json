@@ -1,0 +1,8 @@
+{
+  "extends": "@sidequest/tooling/tsconfig.base.json",
+  "compilerOptions": {
+    "outDir": "./dist",
+    "rootDir": ".",
+    "types": ["node", "vitest/globals"]
+  }
+}

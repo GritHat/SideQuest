@@ -11,6 +11,8 @@ import { ProblemDetailsFilter } from './common/problem-details.filter.js';
 import { envSchema } from './config/env.schema.js';
 import { HealthController } from './health/health.controller.js';
 import { PrismaInbox } from './inbox/prisma-inbox.js';
+import { NotificationHub } from './notifications/notification-hub.js';
+import { NotificationStreamService } from './notifications/notification-stream.service.js';
 import { NotificationsController } from './notifications/notifications.controller.js';
 import { NotificationsService } from './notifications/notifications.service.js';
 import { PrismaNotificationRepository } from './notifications/prisma-notification.repository.js';
@@ -37,6 +39,8 @@ import { PrismaModule } from './prisma/prisma.module.js';
     PrismaInbox,
     PrismaNotificationRepository,
     NotificationsService,
+    NotificationHub,
+    NotificationStreamService,
     JwtAuth,
   ],
 })
