@@ -1,16 +1,17 @@
-# main only receives checkpoint releases from development (Guida Git §5, manifesto §8).
+# Where a pull request may land (Guida Git §5, manifesto §8, ADR-19).
 name: Branch policy
 
 on:
   pull_request:
-    branches: [main]
     types: [opened, reopened, synchronize, edited]
 
 permissions: {}
 
 jobs:
+  # main only receives checkpoint releases from development.
   main-source:
     name: main-accepts-only-development
+    if: github.base_ref == 'main'
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     steps:
@@ -25,3 +26,19 @@ jobs:
             exit 1
           fi
           echo "Source branch is development: ok."
+
+  # Working branches have no review or CI requirement, so a PR merged into one skips
+  # both. A stacked PR may be opened against another working branch to keep its diff
+  # small, but it stays red until its base is moved to development, where the rules apply.
+  stacked-pr:
+    name: lands-only-in-development
+    if: github.base_ref != 'main' && github.base_ref != 'development'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - name: Refuse to merge into a working branch
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          echo "::error::This pull request targets '$BASE_REF'. Do not merge it there: merging into a working branch skips review and CI. When the PR it depends on is merged, change the base to development (Edit, next to the title) and then merge."
+          exit 1
