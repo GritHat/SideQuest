@@ -10,6 +10,8 @@ import type { Request } from 'express';
 /** The caller, as the access token describes it. Users live in identity: nothing is loaded. */
 export interface AuthUser {
   id: string;
+  /** When the access token expires (`exp`): long-lived responses such as SSE end then. */
+  expiresAt?: Date;
 }
 
 /**
@@ -45,8 +47,11 @@ export class JwtAuth extends JwtBearerProvider<AuthUser> {
     return super.authenticate(context);
   }
 
-  protected validate({ sub }: JwtClaims): AuthUser | null {
-    return sub ? { id: sub } : null;
+  protected validate({ sub, exp }: JwtClaims): AuthUser | null {
+    if (!sub) return null;
+    return exp === undefined
+      ? { id: sub }
+      : { id: sub, expiresAt: new Date(exp * 1000) };
   }
 }
 
