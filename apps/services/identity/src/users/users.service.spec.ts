@@ -19,6 +19,8 @@ function setup(existing: User[] = [alice, bob, admin]) {
     deleteUserById: vi.fn(),
     updateStatus: vi.fn(async (id: string, status: UserStatus) => ({ ...existing.find((u) => u.id === id)!, status })),
     findByUsername: vi.fn(async (username: string) => existing.find((u) => u.username === username) ?? null),
+    updateRole: vi.fn(async (id: string, role: User['roles'][number]) => ({ ...existing.find((u) => u.id === id)!, roles: [role] })),
+    search: vi.fn(async () => ({ items: existing, total: existing.length })),
     updateProfile: vi.fn(async (id: string, changes: Partial<User>) => ({ ...existing.find((u) => u.id === id)!, ...changes })),
   };
   const tokens = { revokeAll: vi.fn() };
@@ -75,6 +77,42 @@ describe('UsersService.changeStatus(id, status, actor)', () => {
   it('answers 404 for an unknown user', async () => {
     const { service } = setup();
     await expect(service.changeStatus('ghost', UserStatus.SUSPENDED, admin)).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  it('answers 409 when an admin tries to suspend themselves, with no side effects', async () => {
+    const { service, repo, tokens } = setup();
+    await expect(service.changeStatus('admin', UserStatus.SUSPENDED, admin)).rejects.toBeInstanceOf(ConflictException);
+    expect(repo.updateStatus).not.toHaveBeenCalled();
+    expect(tokens.revokeAll).not.toHaveBeenCalled();
+  });
+});
+
+describe('UsersService.changeRole(id, role, actor)', () => {
+  it('changes the role and revokes the sessions, whose tokens carry the old role', async () => {
+    const { service, repo, tokens } = setup();
+    expect(await service.changeRole('bob', 'moderator', admin)).toMatchObject({ roles: ['moderator'] });
+    expect(repo.updateRole).toHaveBeenCalledWith('bob', 'moderator');
+    expect(tokens.revokeAll).toHaveBeenCalledWith('bob');
+  });
+
+  it('does nothing when the user already has that role', async () => {
+    const { service, repo, tokens } = setup();
+    expect(await service.changeRole('bob', 'user', admin)).toEqual(bob);
+    expect(repo.updateRole).not.toHaveBeenCalled();
+    expect(tokens.revokeAll).not.toHaveBeenCalled();
+  });
+
+  it('answers 409 when an admin changes their own role', async () => {
+    const { service, repo } = setup();
+    await expect(service.changeRole('admin', 'user', admin)).rejects.toBeInstanceOf(ConflictException);
+    expect(repo.updateRole).not.toHaveBeenCalled();
+  });
+
+  it('forbids non-admins and answers 404 for an unknown user', async () => {
+    const { service, repo } = setup();
+    await expect(service.changeRole('bob', 'admin', alice)).rejects.toBeInstanceOf(ForbiddenException);
+    await expect(service.changeRole('ghost', 'admin', admin)).rejects.toBeInstanceOf(NotFoundException);
+    expect(repo.updateRole).not.toHaveBeenCalled();
   });
 });
 
