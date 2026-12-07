@@ -2,8 +2,9 @@
 name: CI
 
 on:
+  # Every pull request, also a stacked one whose base is another working branch:
+  # its code is checked before it lands anywhere, not only when it reaches development.
   pull_request:
-    branches: [development, main]
   push:
     branches: [development, main]
 
