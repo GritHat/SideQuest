@@ -15,11 +15,13 @@ Persistent inbox, real-time delivery over SSE and the Engagement module (XP ledg
 ## Local setup
 
 ```bash
-# from the repository root: install workspace dependencies
+# from the repository root: install workspace dependencies and start PostgreSQL (see infra/README.md)
 pnpm install --frozen-lockfile
+docker compose -f infra/compose.yaml up -d postgres
 
 cd apps/services/notifications
 cp .env.example .env
+pnpm exec prisma migrate deploy       # creates the schema
 pnpm start:dev
 ```
 

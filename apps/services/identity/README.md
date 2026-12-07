@@ -14,7 +14,7 @@ Accounts, credentials, sessions and access tokens for SideQuest (see `docs/MANIF
 ## Local setup
 
 ```bash
-# from the repository root: install workspace dependencies and start PostgreSQL (port 5433, see infra/compose.yaml)
+# from the repository root: install workspace dependencies and start PostgreSQL (port 5433, see infra/README.md)
 pnpm install --frozen-lockfile
 docker compose -f infra/compose.yaml up -d postgres
 
