@@ -8,3 +8,6 @@ onlyBuiltDependencies:
   - argon2
   - esbuild
   - prisma
+
+patchedDependencies:
+  '@nestjs/authentication@0.1.8': patches/@nestjs__authentication@0.1.8.patch

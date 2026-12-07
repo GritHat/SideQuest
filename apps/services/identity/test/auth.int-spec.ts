@@ -2,7 +2,7 @@ import { createPublicKey, generateKeyPairSync, randomUUID, verify } from 'node:c
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { AuthenticationEvents } from '@nestjs/authentication';
+import { AuthenticationEvents, JwksClient, JwtVerifier } from '@nestjs/authentication';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { InMemoryMailTransport, MailTransport, type MailMessage } from '@nestjs/mail';
 import { Test } from '@nestjs/testing';
@@ -13,7 +13,7 @@ import { inject } from 'vitest';
 
 // Environment first: ConfigModule validates it when AppModule is imported.
 const keyDir = mkdtempSync(join(tmpdir(), 'identity-keys-'));
-const { privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
+const { privateKey } = generateKeyPairSync('ml-dsa-44');
 writeFileSync(join(keyDir, 'private.pem'), privateKey.export({ type: 'pkcs8', format: 'pem' }));
 Object.assign(process.env, {
   NODE_ENV: 'test',
@@ -133,14 +133,23 @@ describe('login, session cookies and access token', () => {
     expect(login.body).toEqual({ ok: true });
   });
 
-  it('issues an RS256 token with kid, iss, aud, sub and roles, and no personal data', async () => {
-    const { id, login } = await registerAndLogin();
-    const [header, payload] = cookies(login).sq_access.value.split('.').slice(0, 2)
+  it('issues an ML-DSA-44 token with kid, iss, aud, sub and roles, no personal data, within the 4 KiB cookie limit', async () => {
+    const { account, id, login } = await registerAndLogin();
+    const accessCookie = cookies(login).sq_access;
+    const [header, payload] = accessCookie.value.split('.').slice(0, 2)
       .map((part) => JSON.parse(Buffer.from(part, 'base64url').toString()));
-    expect(header).toMatchObject({ alg: 'RS256', kid: 'test-key' });
+    expect(header).toMatchObject({ alg: 'ML-DSA-44', kid: 'test-key' });
     expect(payload).toMatchObject({ sub: id, iss: 'sidequest-identity', aud: 'sidequest-api', roles: ['user'] });
     expect(payload.exp - payload.iat).toBe(600);
     expect(JSON.stringify(payload)).not.toMatch(/@|email|username/);
+
+    // Check the 4 KiB RFC 6265 cookie limit against the worst-case production Set-Cookie
+    // (longest role name `moderator` plus the `Secure` attribute emitted in NODE_ENV=production).
+    await app.get(PrismaService).user.update({ where: { id }, data: { role: 'MODERATOR' } });
+    const modLogin = await http().post('/api/identity/login').send({ email: account.email, password: account.password }).expect(200);
+    const modAccessCookie = cookies(modLogin).sq_access;
+    const prodSetCookie = `sq_access=${modAccessCookie.value}; ${modAccessCookie.attrs}; Secure`;
+    expect(Buffer.byteLength(prodSetCookie)).toBeLessThan(4096);
   });
 
   it('GET /me with the access cookie returns the profile; without it 401', async () => {
@@ -255,8 +264,9 @@ describe('JWKS', () => {
     expect(res.headers['cache-control']).toBe('public, max-age=300');
     expect(res.body.keys).toHaveLength(1);
     const [key] = res.body.keys;
-    expect(key).toMatchObject({ kty: 'RSA', kid: 'test-key', use: 'sig', alg: 'RS256' });
-    for (const privatePart of ['d', 'p', 'q', 'dp', 'dq', 'qi']) {
+    expect(key).toMatchObject({ kty: 'AKP', kid: 'test-key', use: 'sig', alg: 'ML-DSA-44' });
+    expect(typeof key.pub).toBe('string');
+    for (const privatePart of ['priv', 'd', 'p', 'q', 'dp', 'dq', 'qi']) {
       expect(key).not.toHaveProperty(privatePart);
     }
     await http().get('/api/identity/.well-known/jwks.json').expect(404);
@@ -271,10 +281,33 @@ describe('JWKS', () => {
 
     const publicKey = createPublicKey({ key: jwk, format: 'jwk' });
     const signed = Buffer.from(`${header}.${payload}`);
-    expect(verify('RSA-SHA256', signed, publicKey, Buffer.from(signature, 'base64url'))).toBe(true);
+    expect(verify(null, signed, publicKey, Buffer.from(signature, 'base64url'))).toBe(true);
     // A tampered payload must not verify.
     const forged = Buffer.from(`${header}.${Buffer.from('{"sub":"admin","roles":["admin"]}').toString('base64url')}`);
-    expect(verify('RSA-SHA256', forged, publicKey, Buffer.from(signature, 'base64url'))).toBe(false);
+    expect(verify(null, forged, publicKey, Buffer.from(signature, 'base64url'))).toBe(false);
+  });
+
+  it('verifies an ML-DSA-44 access token via @nestjs/authentication JwksClient and JwtVerifier', async () => {
+    const { id, login } = await registerAndLogin();
+    const token = cookies(login).sq_access.value;
+    const jwksBody = (await http().get('/.well-known/jwks.json').expect(200)).body;
+
+    const jwks = new JwksClient('http://localhost/.well-known/jwks.json', {
+      fetch: async () => new Response(JSON.stringify(jwksBody), { status: 200 }),
+    });
+    const verifier = new JwtVerifier({
+      jwks,
+      algorithms: ['ML-DSA-44'],
+      issuer: 'sidequest-identity',
+      audience: 'sidequest-api',
+    });
+
+    const claims = await verifier.verify(token);
+    expect(claims).toMatchObject({ sub: id, iss: 'sidequest-identity', aud: 'sidequest-api', roles: ['user'] });
+
+    const [header, , signature] = token.split('.');
+    const forged = `${header}.${Buffer.from('{"sub":"admin","roles":["admin"]}').toString('base64url')}.${signature}`;
+    await expect(verifier.verify(forged)).rejects.toThrow();
   });
 });
 
