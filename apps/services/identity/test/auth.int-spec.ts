@@ -134,15 +134,22 @@ describe('login, session cookies and access token', () => {
   });
 
   it('issues an ML-DSA-44 token with kid, iss, aud, sub and roles, no personal data, within the 4 KiB cookie limit', async () => {
-    const { id, login } = await registerAndLogin();
+    const { account, id, login } = await registerAndLogin();
     const accessCookie = cookies(login).sq_access;
-    expect(Buffer.byteLength(`sq_access=${accessCookie.value}; ${accessCookie.attrs}`)).toBeLessThan(4096);
     const [header, payload] = accessCookie.value.split('.').slice(0, 2)
       .map((part) => JSON.parse(Buffer.from(part, 'base64url').toString()));
     expect(header).toMatchObject({ alg: 'ML-DSA-44', kid: 'test-key' });
     expect(payload).toMatchObject({ sub: id, iss: 'sidequest-identity', aud: 'sidequest-api', roles: ['user'] });
     expect(payload.exp - payload.iat).toBe(600);
     expect(JSON.stringify(payload)).not.toMatch(/@|email|username/);
+
+    // Check the 4 KiB RFC 6265 cookie limit against the worst-case production Set-Cookie
+    // (longest role name `moderator` plus the `Secure` attribute emitted in NODE_ENV=production).
+    await app.get(PrismaService).user.update({ where: { id }, data: { role: 'MODERATOR' } });
+    const modLogin = await http().post('/api/identity/login').send({ email: account.email, password: account.password }).expect(200);
+    const modAccessCookie = cookies(modLogin).sq_access;
+    const prodSetCookie = `sq_access=${modAccessCookie.value}; ${modAccessCookie.attrs}; Secure`;
+    expect(Buffer.byteLength(prodSetCookie)).toBeLessThan(4096);
   });
 
   it('GET /me with the access cookie returns the profile; without it 401', async () => {
