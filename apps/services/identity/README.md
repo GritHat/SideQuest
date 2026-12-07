@@ -39,6 +39,10 @@ The API listens on `http://localhost:3000/api/identity`. In development, Swagger
 | `GET /me` | Authenticated | Current user's profile |
 | `PATCH /me` | Authenticated | Change your nickname (unique, 409 if taken) and your private first/last name; `null` clears a name |
 | `DELETE /me` | Authenticated | Delete your own account and revoke all its sessions |
+| `GET /admin/users` | Admin | Search users by part of nickname or email (`q`), `role` and `status`; `limit` (≤ 50) and `offset`; returns `{ items, total }` |
+| `POST /admin/users/:id/role` | Admin | Set the role (`user`, `moderator`, `admin`); revokes the user's sessions so the new role applies at their next sign-in. 409 on yourself |
+| `POST /admin/users/:id/suspend` | Admin | Suspend: revokes every session, sign-in and tokens refused. 409 on yourself |
+| `POST /admin/users/:id/reactivate` | Admin | Make a suspended user active again |
 | `DELETE /admin/users/:id` | Admin | Delete a user and revoke all their sessions |
 | `POST /email/verify` | Public · 10/min | Verify the address with the token from the emailed link (single use) |
 | `POST /email/verification` | Authenticated · 3/min | Send the verification link again (409 if already verified) |
