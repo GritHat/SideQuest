@@ -16,7 +16,7 @@ function makeService(repo: ReturnType<typeof fakeRepository>) {
 }
 
 function makeUser(overrides: Partial<User> = {}): User {
-  return { id: 'u1', username: 'explorer', email: 'explorer@x.it', emailVerified: false, status: 'ACTIVE', roles: ['user'], ...overrides };
+  return { id: 'u1', username: 'explorer', email: 'explorer@x.it', firstName: null, lastName: null, emailVerified: false, status: 'ACTIVE', roles: ['user'], ...overrides };
 }
 
 function fakeRepository(overrides: Partial<Record<keyof UsersRepository, unknown>> = {}) {

@@ -16,6 +16,8 @@ const makeUser = (overrides: Partial<User> = {}): User => ({
   id: 'user-1',
   username: 'explorer',
   email: 'explorer@sidequest.local',
+  firstName: null,
+  lastName: null,
   emailVerified: false,
   status: 'ACTIVE',
   roles: ['user'],

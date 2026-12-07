@@ -1,15 +1,18 @@
 import {
+  Body,
   Controller,
   Delete,
   Get,
   HttpCode,
   Param,
   ParseUUIDPipe,
+  Patch,
 } from '@nestjs/common';
 import { CurrentUser } from '@nestjs/authentication';
 import { Can } from '@nestjs/authorization';
 
 import type { User } from './user.js';
+import { updateProfileSchema, type UpdateProfileDto } from './users.schemas.js';
 import { UsersService } from './users.service.js';
 import { UserPolicy } from './user.policy.js';
 
@@ -22,6 +25,17 @@ export class UsersController {
   @Can.Anyone()
   getMe(@CurrentUser() currentUser: User) {
     return currentUser;
+  }
+
+  /** UC-01.5: the caller changes their nickname and personal details. */
+  @Patch('me')
+  @HttpCode(200)
+  @Can(UserPolicy, 'updateSelf')
+  updateMe(
+    @CurrentUser() currentUser: User,
+    @Body({ schema: updateProfileSchema }) changes: UpdateProfileDto,
+  ) {
+    return this.usersService.updateProfile(currentUser.id, changes);
   }
 
   /**
