@@ -5,8 +5,7 @@ import { join } from 'node:path';
 const keysDir = join(process.cwd(), 'keys');
 mkdirSync(keysDir, { recursive: true });
 
-const { privateKey, publicKey } = generateKeyPairSync('rsa', {
-  modulusLength: 2048,
+const { privateKey, publicKey } = generateKeyPairSync('ml-dsa-44', {
   publicKeyEncoding: {
     type: 'spki',
     format: 'pem',
@@ -24,4 +23,4 @@ writeFileSync(privateKeyPath, privateKey, { mode: 0o600 });
 chmodSync(privateKeyPath, 0o600);
 writeFileSync(publicKeyPath, publicKey, { mode: 0o644 });
 
-console.log('Generated RSA key pair in keys/private.pem (0600) and keys/public.pem');
+console.log('Generated ML-DSA-44 key pair in keys/private.pem (0600) and keys/public.pem');

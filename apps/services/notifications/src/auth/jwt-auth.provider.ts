@@ -14,7 +14,7 @@ export interface AuthUser {
 
 /**
  * Verifies identity's access tokens locally with its JWKS (manifesto §3, §5):
- * RS256 only, `iss` and `aud` required, keys cached and refetched on an unknown `kid`.
+ * ML-DSA-44 only, `iss` and `aud` required, keys cached and refetched on an unknown `kid`.
  * A suspended or deleted account keeps a valid token until it expires (≤ 10 minutes),
  * the accepted limit of §5.
  */
@@ -26,7 +26,7 @@ export class JwtAuth extends JwtBearerProvider<AuthUser> {
       jwks: config.getOrThrow<string>('JWKS_URL'),
       issuer: config.getOrThrow<string>('JWT_ISSUER'),
       audience: config.getOrThrow<string>('JWT_AUDIENCE'),
-      algorithms: ['RS256'],
+      algorithms: ['ML-DSA-44'],
     });
     registry.registerProvider(this);
   }

@@ -10,7 +10,7 @@ import {
 export const ISSUER = 'sidequest-identity-test';
 export const AUDIENCE = 'sidequest-api-test';
 
-/** A stand-in for identity: an RSA key, its JWKS served over HTTP, and a token signer. */
+/** A stand-in for identity: an ML-DSA-44 key, its AKP JWKS served over HTTP, and a token signer. */
 export class FakeIdentity {
   private constructor(
     private readonly server: Server,
@@ -19,9 +19,7 @@ export class FakeIdentity {
   ) {}
 
   static async start(kid = 'test-key-1'): Promise<FakeIdentity> {
-    const { privateKey, publicKey } = generateKeyPairSync('rsa', {
-      modulusLength: 2048,
-    });
+    const { privateKey, publicKey } = generateKeyPairSync('ml-dsa-44');
     const jwks = JSON.stringify({ keys: [publicJwk(publicKey, kid)] });
     const server = createServer((req, res) => {
       res.setHeader('content-type', 'application/json');
@@ -46,7 +44,7 @@ export class FakeIdentity {
   ): string {
     return new JwtSigner({
       key: this.privateKey,
-      alg: 'RS256',
+      alg: 'ML-DSA-44',
       kid: this.kid,
       issuer: ISSUER,
       audience: AUDIENCE,
@@ -62,10 +60,10 @@ export class FakeIdentity {
 
 /** A token for the right issuer and audience, signed with a key the JWKS does not publish. */
 export function forgedToken(sub: string): string {
-  const { privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
+  const { privateKey } = generateKeyPairSync('ml-dsa-44');
   return new JwtSigner({
     key: privateKey,
-    alg: 'RS256',
+    alg: 'ML-DSA-44',
     kid: 'test-key-1',
     issuer: ISSUER,
     audience: AUDIENCE,
@@ -73,5 +71,5 @@ export function forgedToken(sub: string): string {
 }
 
 function publicJwk(key: KeyObject, kid: string) {
-  return { ...key.export({ format: 'jwk' }), kid, use: 'sig', alg: 'RS256' };
+  return { ...key.export({ format: 'jwk' }), kid, use: 'sig', alg: 'ML-DSA-44' };
 }
