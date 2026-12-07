@@ -10,7 +10,7 @@ Persistent inbox, real-time delivery over SSE and the Engagement module (XP ledg
 
 ## Requirements
 
-- Node.js 24 LTS (`>= 24.0.0`) and pnpm (enable via `corepack enable`)
+- Node.js 24 LTS (`>= 24.7.0`, OpenSSL `>= 3.5` for native `node:crypto` ML-DSA support) and pnpm (enable via `corepack enable`)
 
 ## Local setup
 
@@ -37,7 +37,7 @@ The API listens on `http://localhost:3002/api/notifications`. In development, Sw
 | `POST /inbox/:id/read` | Authenticated | Marks one as read (204, idempotent); 404 if it is not the caller's |
 | `POST /inbox/read-all` | Authenticated | Marks all as read; returns `{ count }` |
 
-**Authentication.** The service only verifies tokens: it checks identity's RS256 access tokens locally against `JWKS_URL`, and requires the `iss`/`aud` values in `JWT_ISSUER`/`JWT_AUDIENCE`. The keys are cached and fetched again when a token has an unknown `kid`. The token comes from the `sq_access` cookie or from an `Authorization: Bearer` header. Identity must be running (or reachable at `JWKS_URL`) for authenticated calls.
+**Authentication.** The service only verifies tokens: it checks identity's post-quantum ML-DSA-44 access tokens locally against `JWKS_URL` (AKP JWKS), and requires the `iss`/`aud` values in `JWT_ISSUER`/`JWT_AUDIENCE`. The keys are cached and fetched again when a token has an unknown `kid`. The token comes from the `sq_access` cookie or from an `Authorization: Bearer` header. Identity must be running (or reachable at `JWKS_URL`) for authenticated calls.
 
 ## Quality checks
 
