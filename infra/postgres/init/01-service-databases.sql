@@ -17,9 +17,21 @@ REVOKE ALL ON DATABASE identity FROM PUBLIC;
 REVOKE ALL ON DATABASE quest FROM PUBLIC;
 REVOKE ALL ON DATABASE quest_shadow FROM PUBLIC;
 REVOKE ALL ON DATABASE notifications FROM PUBLIC;
+-- The default database too: service users have nothing to do there.
+REVOKE ALL ON DATABASE postgres FROM PUBLIC;
 
+-- PostGIS lives in its own `extensions` schema, not in `public`: Prisma resets the
+-- shadow database with `DROP SCHEMA public CASCADE`, which would also drop the
+-- extension (and quest cannot reinstall it), and Prisma's diffs only look at
+-- `public`, so `spatial_ref_sys` no longer shows up there.
 \connect quest
-CREATE EXTENSION IF NOT EXISTS postgis;
+CREATE SCHEMA IF NOT EXISTS extensions;
+GRANT USAGE ON SCHEMA extensions TO quest;
+CREATE EXTENSION IF NOT EXISTS postgis SCHEMA extensions;
+ALTER DATABASE quest SET search_path TO public, extensions;
 
 \connect quest_shadow
-CREATE EXTENSION IF NOT EXISTS postgis;
+CREATE SCHEMA IF NOT EXISTS extensions;
+GRANT USAGE ON SCHEMA extensions TO quest;
+CREATE EXTENSION IF NOT EXISTS postgis SCHEMA extensions;
+ALTER DATABASE quest_shadow SET search_path TO public, extensions;

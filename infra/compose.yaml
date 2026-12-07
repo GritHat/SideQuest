@@ -37,7 +37,7 @@ services:
     volumes:
       - nats_data:/data
     healthcheck:
-      test: ['CMD-SHELL', 'wget -q -O /dev/null http://localhost:8222/healthz?js-enabled-only=true']
+      test: ['CMD-SHELL', 'wget -q -O /dev/null http://127.0.0.1:8222/healthz?js-enabled-only=true']
       interval: 5s
       timeout: 5s
       retries: 10

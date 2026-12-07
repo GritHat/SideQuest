@@ -19,10 +19,12 @@ docker compose -f infra/compose.yaml ps         # both should be "healthy"
 | Database | User / password | Used by |
 |---|---|---|
 | `identity` | `identity` / `identity` | `apps/services/identity` |
-| `quest` | `quest` / `quest` (PostGIS installed) | `apps/services/quest` |
+| `quest` | `quest` / `quest` (PostGIS in the `extensions` schema, on the `search_path`) | `apps/services/quest` |
 | `notifications` | `notifications` / `notifications` | `apps/services/notifications` |
 
-Each user owns its own database and cannot connect to the others, so a query across services fails here too, not only in review. The `.env.example` of each service already points to its database.
+Each user owns its own database and cannot connect to the others (nor to the default `postgres` database), so a query across services fails here too, not only in review.
+
+PostGIS is installed in a separate `extensions` schema, which is on quest's `search_path`: `geography(Point, 4326)`, `ST_Distance` and `ST_DWithin` work without a prefix. It is kept out of `public` because Prisma resets the shadow database with `DROP SCHEMA public CASCADE`, which would drop the extension too. The `.env.example` of each service already points to its database.
 
 **`prisma migrate dev`:** `identity` and `notifications` can create Prisma's temporary shadow database (`CREATEDB`). Only the superuser can install PostGIS, so `quest` gets a ready-made `quest_shadow` database with PostGIS instead. Set it as `shadowDatabaseUrl` (`postgresql://quest:quest@localhost:5433/quest_shadow`) in quest's `prisma.config.ts`.
 
