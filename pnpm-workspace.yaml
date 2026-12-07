@@ -1,7 +1,7 @@
 packages:
-  - apps/services/*
-  - apps/web
-  - packages/*
+  - 'apps/services/*'
+  - 'apps/web'
+  - 'packages/*'
 
 onlyBuiltDependencies:
   - '@prisma/engines'
