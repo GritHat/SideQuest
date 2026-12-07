@@ -10,11 +10,13 @@ import type { Request } from 'express';
 /** The caller, as the access token describes it. Users live in identity: nothing is loaded. */
 export interface AuthUser {
   id: string;
+  /** When the access token expires (`exp`): long-lived responses such as SSE end then. */
+  expiresAt?: Date;
 }
 
 /**
  * Verifies identity's access tokens locally with its JWKS (manifesto §3, §5):
- * RS256 only, `iss` and `aud` required, keys cached and refetched on an unknown `kid`.
+ * ML-DSA-44 only, `iss` and `aud` required, keys cached and refetched on an unknown `kid`.
  * A suspended or deleted account keeps a valid token until it expires (≤ 10 minutes),
  * the accepted limit of §5.
  */
@@ -26,7 +28,7 @@ export class JwtAuth extends JwtBearerProvider<AuthUser> {
       jwks: config.getOrThrow<string>('JWKS_URL'),
       issuer: config.getOrThrow<string>('JWT_ISSUER'),
       audience: config.getOrThrow<string>('JWT_AUDIENCE'),
-      algorithms: ['RS256'],
+      algorithms: ['ML-DSA-44'],
     });
     registry.registerProvider(this);
   }
@@ -45,8 +47,11 @@ export class JwtAuth extends JwtBearerProvider<AuthUser> {
     return super.authenticate(context);
   }
 
-  protected validate({ sub }: JwtClaims): AuthUser | null {
-    return sub ? { id: sub } : null;
+  protected validate({ sub, exp }: JwtClaims): AuthUser | null {
+    if (!sub) return null;
+    return exp === undefined
+      ? { id: sub }
+      : { id: sub, expiresAt: new Date(exp * 1000) };
   }
 }
 
