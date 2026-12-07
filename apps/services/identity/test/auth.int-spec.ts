@@ -266,6 +266,94 @@ describe('profile (PATCH /me, UC-01.5)', () => {
   });
 });
 
+describe('user management (UC-01.7)', () => {
+  async function adminLogin() {
+    const admin = newAccount();
+    const created = await http().post('/api/identity/register').send(admin).expect(201);
+    await app.get(PrismaService).user.update({ where: { id: created.body.id }, data: { role: 'ADMIN' } });
+    const login = await http().post('/api/identity/login').send({ email: admin.email, password: PASSWORD }).expect(200);
+    return { id: created.body.id as string, login, as: (res: request.Response = login) => cookieHeader(res, 'sq_access') };
+  }
+  const decode = (token: string) => JSON.parse(Buffer.from(token.split('.')[1], 'base64url').toString());
+
+  it('searches by part of the nickname or email, filters by role/status, and pages', async () => {
+    const admin = await adminLogin();
+    const tag = randomUUID().slice(0, 8);
+    const accounts = ['a', 'b', 'c'].map((n) => ({ username: `srch${tag}${n}`, email: `srch${tag}${n}@sidequest.test`, password: PASSWORD }));
+    for (const account of accounts) await http().post('/api/identity/register').send(account).expect(201);
+
+    const all = await http().get(`/api/identity/admin/users?q=SRCH${tag}`).set('Cookie', admin.as()).expect(200);
+    expect(all.body.total).toBe(3);
+    expect(all.body.items.map((u: { username: string }) => u.username).sort()).toEqual(accounts.map((a) => a.username));
+    expect(all.body.items[0]).not.toHaveProperty('passwordHash');
+
+    const page = await http().get(`/api/identity/admin/users?q=${tag}&limit=2&offset=2`).set('Cookie', admin.as()).expect(200);
+    expect(page.body).toMatchObject({ total: 3 });
+    expect(page.body.items).toHaveLength(1);
+
+    const byEmail = await http().get(`/api/identity/admin/users?q=${tag}b@sidequest`).set('Cookie', admin.as()).expect(200);
+    expect(byEmail.body.items.map((u: { username: string }) => u.username)).toEqual([accounts[1].username]);
+
+    const admins = await http().get(`/api/identity/admin/users?q=${tag}&role=admin`).set('Cookie', admin.as()).expect(200);
+    expect(admins.body.total).toBe(0);
+    await http().get('/api/identity/admin/users?limit=51').set('Cookie', admin.as()).expect(400);
+  });
+
+  it('changes a role: old sessions are revoked, the next sign-in carries the new role', async () => {
+    const admin = await adminLogin();
+    const { account, id, login } = await registerAndLogin();
+
+    const res = await http().post(`/api/identity/admin/users/${id}/role`).set('Cookie', admin.as()).send({ role: 'moderator' }).expect(200);
+    expect(res.body.roles).toEqual(['moderator']);
+
+    await http().post('/api/identity/refresh').set('Cookie', cookieHeader(login, 'sq_refresh')).expect(401);
+    const again = await http().post('/api/identity/login').send({ email: account.email, password: PASSWORD }).expect(200);
+    expect(decode(cookies(again).sq_access.value).roles).toEqual(['moderator']);
+
+    await http().post(`/api/identity/admin/users/${id}/role`).set('Cookie', admin.as()).send({ role: 'root' }).expect(400);
+    await http().post(`/api/identity/admin/users/${admin.id}/role`).set('Cookie', admin.as()).send({ role: 'user' }).expect(409);
+    await http().post(`/api/identity/admin/users/${randomUUID()}/role`).set('Cookie', admin.as()).send({ role: 'user' }).expect(404);
+  });
+
+  it('suspends a user (no token, no sign-in, no refresh) and reactivates them', async () => {
+    const admin = await adminLogin();
+    const { account, id, login } = await registerAndLogin();
+
+    const suspended = await http().post(`/api/identity/admin/users/${id}/suspend`).set('Cookie', admin.as()).expect(200);
+    expect(suspended.body.status).toBe('SUSPENDED');
+    await http().get('/api/identity/me').set('Cookie', cookieHeader(login, 'sq_access')).expect(401);
+    await http().post('/api/identity/refresh').set('Cookie', cookieHeader(login, 'sq_refresh')).expect(401);
+    await http().post('/api/identity/login').send({ email: account.email, password: PASSWORD }).expect(401);
+
+    const filtered = await http().get(`/api/identity/admin/users?q=${account.username}&status=SUSPENDED`).set('Cookie', admin.as()).expect(200);
+    expect(filtered.body.total).toBe(1);
+
+    await http().post(`/api/identity/admin/users/${id}/reactivate`).set('Cookie', admin.as()).expect(200);
+    await http().post('/api/identity/login').send({ email: account.email, password: PASSWORD }).expect(200);
+
+    await http().post(`/api/identity/admin/users/${admin.id}/suspend`).set('Cookie', admin.as()).expect(409);
+  });
+
+  it('is for admins only: a user or a moderator gets 403, no session gets 401', async () => {
+    const target = await registerAndLogin();
+    const user = await registerAndLogin();
+    const mod = newAccount();
+    const created = await http().post('/api/identity/register').send(mod).expect(201);
+    await app.get(PrismaService).user.update({ where: { id: created.body.id }, data: { role: 'MODERATOR' } });
+    const modLogin = await http().post('/api/identity/login').send({ email: mod.email, password: PASSWORD }).expect(200);
+
+    for (const login of [user.login, modLogin]) {
+      const cookie = cookieHeader(login, 'sq_access');
+      await http().get('/api/identity/admin/users').set('Cookie', cookie).expect(403);
+      await http().post(`/api/identity/admin/users/${target.id}/role`).set('Cookie', cookie).send({ role: 'admin' }).expect(403);
+      await http().post(`/api/identity/admin/users/${target.id}/suspend`).set('Cookie', cookie).expect(403);
+      await http().post(`/api/identity/admin/users/${target.id}/reactivate`).set('Cookie', cookie).expect(403);
+    }
+    await http().get('/api/identity/admin/users').expect(401);
+    await http().post(`/api/identity/admin/users/${target.id}/suspend`).expect(401);
+  });
+});
+
 describe('cross-cutting protections', () => {
   it('rejects a state-changing request from a foreign origin (CSRF) with 403', async () => {
     const account = newAccount();

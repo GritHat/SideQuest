@@ -2,8 +2,8 @@ import { ConflictException, ForbiddenException, Injectable, NotFoundException } 
 import { TokenService } from '@nestjs/authentication';
 import { UserStatus } from '@prisma/client';
 
-import type { User } from './user.js';
-import type { UpdateProfileDto } from './users.schemas.js';
+import type { Role, User } from './user.js';
+import type { SearchUsersQuery, UpdateProfileDto } from './users.schemas.js';
 import { UsersRepository } from './users.repository.js';
 
 @Injectable()
@@ -48,9 +48,46 @@ export class UsersService {
     await this.usersRepository.deleteUserById(id);
   }
 
+  /** UC-01.7: admins search users by nickname or email, role and status. */
+  search(query: SearchUsersQuery): Promise<{ items: User[]; total: number }> {
+    return this.usersRepository.search(query);
+  }
+
+  /**
+   * UC-01.7: an admin changes another user's role. The role travels in the access
+   * and refresh tokens, so the user's sessions are revoked: they sign in again and
+   * get tokens with the new role. An admin cannot change their own role, so the
+   * last admin cannot lock everyone out by mistake.
+   */
+  async changeRole(id: string, role: Role, actor: User): Promise<User> {
+    if (!actor.roles.includes('admin')) {
+      throw new ForbiddenException('Only admins can change roles');
+    }
+    if (actor.id === id) {
+      throw new ConflictException('Admins cannot change their own role');
+    }
+    const user = await this.usersRepository.findById(id);
+    if (!user) {
+      throw new NotFoundException('User not found');
+    }
+    if (user.roles.includes(role)) {
+      return user;
+    }
+    const updated = await this.usersRepository.updateRole(id, role);
+    await this.tokenService.revokeAll(id);
+    return updated;
+  }
+
+  /**
+   * UC-01.7: suspend (sessions revoked, sign-in refused) or reactivate a user.
+   * An admin cannot suspend themselves.
+   */
   async changeStatus(id: string, status: UserStatus, actor: User): Promise<User> {
     if (!actor.roles.includes('admin')) {
       throw new ForbiddenException('Only admins can change user status');
+    }
+    if (actor.id === id) {
+      throw new ConflictException('Admins cannot change their own status');
     }
 
     const user = await this.usersRepository.findById(id);
