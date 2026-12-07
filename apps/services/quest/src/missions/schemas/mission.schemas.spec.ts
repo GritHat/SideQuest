@@ -131,15 +131,39 @@ describe('mission.schemas (RNF-03 / A-22)', () => {
 
     expect(
       createMissionInputSchema.safeParse({
+        title: 'Valid title',
         difficulty: 'EASY',
         mode: 'ORDINARY',
         location: { lat: 95, lng: 0 },
       }).success,
     ).toBe(false);
 
+    // Title is required and non-blank on create, and non-blank when sent on update.
+    expect(
+      createMissionInputSchema.safeParse({
+        difficulty: 'EASY',
+        mode: 'ORDINARY',
+      }).success,
+    ).toBe(false);
+    expect(
+      createMissionInputSchema.safeParse({
+        title: '   ',
+        difficulty: 'EASY',
+        mode: 'ORDINARY',
+      }).success,
+    ).toBe(false);
+    expect(updateMissionInputSchema.safeParse({ title: '   ' }).success).toBe(
+      false,
+    );
+    expect(
+      updateMissionInputSchema.safeParse({ presentation: 'Updated bio' })
+        .success,
+    ).toBe(true);
+
     // Unknown fields and client-supplied objective IDs must be rejected (.strict()).
     expect(
       createMissionInputSchema.safeParse({
+        title: 'Valid title',
         difficulty: 'EASY',
         mode: 'ORDINARY',
         unexpectedField: true,
@@ -167,13 +191,14 @@ describe('mission.schemas (RNF-03 / A-22)', () => {
     // Length, array size and duration bounds.
     expect(
       createMissionInputSchema.safeParse({
+        title: 'a'.repeat(MAX_TITLE_LENGTH + 1),
         difficulty: 'EASY',
         mode: 'ORDINARY',
-        title: 'a'.repeat(MAX_TITLE_LENGTH + 1),
       }).success,
     ).toBe(false);
     expect(
       createMissionInputSchema.safeParse({
+        title: 'Valid title',
         difficulty: 'EASY',
         mode: 'ORDINARY',
         presentation: 'a'.repeat(MAX_PRESENTATION_LENGTH + 1),
@@ -181,6 +206,7 @@ describe('mission.schemas (RNF-03 / A-22)', () => {
     ).toBe(false);
     expect(
       createMissionInputSchema.safeParse({
+        title: 'Valid title',
         difficulty: 'EASY',
         mode: 'ORDINARY',
         category: 'a'.repeat(MAX_CATEGORY_LENGTH + 1),
@@ -188,6 +214,7 @@ describe('mission.schemas (RNF-03 / A-22)', () => {
     ).toBe(false);
     expect(
       createMissionInputSchema.safeParse({
+        title: 'Valid title',
         difficulty: 'EASY',
         mode: 'ORDINARY',
         equipmentNotes: 'a'.repeat(MAX_EQUIPMENT_NOTES_LENGTH + 1),
@@ -195,6 +222,7 @@ describe('mission.schemas (RNF-03 / A-22)', () => {
     ).toBe(false);
     expect(
       createMissionInputSchema.safeParse({
+        title: 'Valid title',
         difficulty: 'EASY',
         mode: 'ORDINARY',
         objectives: Array.from({ length: 11 }, (_, i) => ({
@@ -205,6 +233,7 @@ describe('mission.schemas (RNF-03 / A-22)', () => {
     ).toBe(false);
     expect(
       createMissionInputSchema.safeParse({
+        title: 'Valid title',
         difficulty: 'EASY',
         mode: 'SECRET_TIMED',
         durationMinutes: 0,
@@ -212,6 +241,7 @@ describe('mission.schemas (RNF-03 / A-22)', () => {
     ).toBe(false);
     expect(
       createMissionInputSchema.safeParse({
+        title: 'Valid title',
         difficulty: 'EASY',
         mode: 'SECRET_TIMED',
         durationMinutes: 241,
@@ -244,6 +274,7 @@ describe('mission.schemas (RNF-03 / A-22)', () => {
     ).toBe(true);
     expect(
       createMissionInputSchema.safeParse({
+        title: 'Valid title',
         difficulty: 'MEDIUM',
         mode: 'SECRET_TIMED',
         durationMinutes: 30,

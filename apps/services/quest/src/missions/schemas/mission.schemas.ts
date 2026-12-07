@@ -60,7 +60,7 @@ export const objectiveViewSchema = z.object({
 
 export const createMissionInputSchema = z
   .object({
-    title: z.string().trim().max(MAX_TITLE_LENGTH).optional(),
+    title: z.string().trim().min(1).max(MAX_TITLE_LENGTH),
     presentation: z.string().trim().max(MAX_PRESENTATION_LENGTH).optional(),
     category: z.string().trim().max(MAX_CATEGORY_LENGTH).optional(),
     difficulty: z.enum(MISSION_DIFFICULTIES),
