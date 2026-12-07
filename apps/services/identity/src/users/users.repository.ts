@@ -74,6 +74,22 @@ export class UsersRepository {
     });
   }
 
+  /** Changes only the fields present in `changes`; `null` clears a personal detail. */
+  async updateProfile(
+    id: string,
+    changes: { username?: string; firstName?: string | null; lastName?: string | null },
+  ): Promise<User> {
+    const user = await this.prisma.user.update({
+      where: { id },
+      data: {
+        ...(changes.username !== undefined && { username: normalizeUsername(changes.username) }),
+        ...(changes.firstName !== undefined && { firstName: changes.firstName }),
+        ...(changes.lastName !== undefined && { lastName: changes.lastName }),
+      },
+    });
+    return toUser(user);
+  }
+
   async updateStatus(id: string, status: UserStatus): Promise<User> {
     const user = await this.prisma.user.update({
       where: { id },
@@ -118,10 +134,12 @@ export class UsersRepository {
 const normalizeEmail = (email: string) => email.trim().normalize('NFC').toLowerCase();
 const normalizeUsername = (username: string) => username.trim();
 
-const toUser = ({ id, username, email, emailVerified, status, role }: PrismaUser): User => ({
+const toUser = ({ id, username, email, firstName, lastName, emailVerified, status, role }: PrismaUser): User => ({
   id,
   username,
   email,
+  firstName,
+  lastName,
   emailVerified,
   status,
   roles: [role.toLowerCase() as User['roles'][number]],

@@ -37,6 +37,7 @@ The API listens on `http://localhost:3000/api/identity`. In development, Swagger
 | `POST /refresh` | Public · 10/min | Rotate the refresh token; reusing an old one revokes the whole session |
 | `POST /logout` | Public | Revoke the session, if any, and clear both cookies |
 | `GET /me` | Authenticated | Current user's profile |
+| `PATCH /me` | Authenticated | Change your nickname (unique, 409 if taken) and your private first/last name; `null` clears a name |
 | `DELETE /me` | Authenticated | Delete your own account and revoke all its sessions |
 | `DELETE /admin/users/:id` | Admin | Delete a user and revoke all their sessions |
 | `POST /email/verify` | Public · 10/min | Verify the address with the token from the emailed link (single use) |
