@@ -1,7 +1,7 @@
-import { randomUUID } from 'node:crypto';
 import type { ConfigService } from '@nestjs/config';
 import { inject } from 'vitest';
 
+import { UuidV7Generator } from '../src/common/id-generator.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 
 describe('OutboxEvent persistence', () => {
@@ -9,8 +9,10 @@ describe('OutboxEvent persistence', () => {
     getOrThrow: () => inject('databaseUrl'),
   } as unknown as ConfigService;
   const prisma = new PrismaService(config);
-  const eventId = randomUUID();
-  const duplicateEventId = randomUUID();
+  const ids = new UuidV7Generator();
+  const id = ids.next();
+  const eventId = ids.next();
+  const duplicateEventId = ids.next();
 
   beforeAll(() => prisma.$connect());
   afterAll(async () => {
@@ -23,11 +25,12 @@ describe('OutboxEvent persistence', () => {
   it('persists and reads an outbox event', async () => {
     const event = await prisma.outboxEvent.create({
       data: {
+        id,
         eventId,
         eventType: 'quest.created',
-        aggregateId: randomUUID(),
+        aggregateId: ids.next(),
         aggregateVersion: 1,
-        payload: { questId: randomUUID() },
+        payload: { questId: ids.next() },
         occurredAt: new Date(),
       },
     });
@@ -44,11 +47,12 @@ describe('OutboxEvent persistence', () => {
 
   it('rejects a duplicate eventId with P2002', async () => {
     const data = {
+      id: ids.next(),
       eventId: duplicateEventId,
       eventType: 'quest.created',
-      aggregateId: randomUUID(),
+      aggregateId: ids.next(),
       aggregateVersion: 1,
-      payload: { questId: randomUUID() },
+      payload: { questId: ids.next() },
       occurredAt: new Date(),
     };
 

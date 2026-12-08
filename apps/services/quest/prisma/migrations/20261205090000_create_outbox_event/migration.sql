@@ -1,12 +1,12 @@
 CREATE EXTENSION IF NOT EXISTS "postgis";
 
 CREATE TABLE "outbox" (
-    "id" TEXT NOT NULL,
-    "event_id" TEXT NOT NULL,
+    "id" UUID NOT NULL,
+    "event_id" UUID NOT NULL,
     "event_type" TEXT NOT NULL,
-    "aggregate_id" TEXT NOT NULL,
+    "aggregate_id" UUID NOT NULL,
     "aggregate_version" INTEGER NOT NULL,
-    "correlation_id" TEXT,
+    "correlation_id" UUID,
     "payload" JSONB NOT NULL,
     "occurred_at" TIMESTAMPTZ(6) NOT NULL,
     "published_at" TIMESTAMPTZ(6),
