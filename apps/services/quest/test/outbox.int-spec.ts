@@ -10,10 +10,13 @@ describe('OutboxEvent persistence', () => {
   } as unknown as ConfigService;
   const prisma = new PrismaService(config);
   const eventId = randomUUID();
+  const duplicateEventId = randomUUID();
 
   beforeAll(() => prisma.$connect());
   afterAll(async () => {
-    await prisma.outboxEvent.deleteMany({ where: { eventId } });
+    await prisma.outboxEvent.deleteMany({
+      where: { eventId: { in: [eventId, duplicateEventId] } },
+    });
     await prisma.$disconnect();
   });
 
@@ -36,6 +39,22 @@ describe('OutboxEvent persistence', () => {
       eventId,
       eventType: 'quest.created',
       aggregateVersion: 1,
+    });
+  });
+
+  it('rejects a duplicate eventId with P2002', async () => {
+    const data = {
+      eventId: duplicateEventId,
+      eventType: 'quest.created',
+      aggregateId: randomUUID(),
+      aggregateVersion: 1,
+      payload: { questId: randomUUID() },
+      occurredAt: new Date(),
+    };
+
+    await prisma.outboxEvent.create({ data });
+    await expect(prisma.outboxEvent.create({ data })).rejects.toMatchObject({
+      code: 'P2002',
     });
   });
 });
