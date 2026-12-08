@@ -194,30 +194,28 @@ jobs:
           node-version: '>=24.7.0 <25'
           cache: pnpm
 
-      - run: pnpm install --frozen-lockfile
+      - name: Install (also generates the Prisma client)
+        run: pnpm install --frozen-lockfile
 
-      - run: pnpm typecheck
-      - run: pnpm lint --deny-warnings
-      - run: pnpm test
-      - run: pnpm build
+      # Typecheck, lint and unit tests of every package already run in the identity job.
 
-      - name: Check openapi.json aggiornato
+      - name: OpenAPI contract is up to date
         run: |
           pnpm openapi:generate
           if ! git diff --exit-code -- openapi.json; then
-            echo "::error file=apps/services/quest/openapi.json::openapi.json è obsoleto: esegui 'pnpm openapi:generate' e committa il risultato."
+            echo "::error file=apps/services/quest/openapi.json::openapi.json is stale: run 'pnpm openapi:generate' and commit it."
             exit 1
           fi
 
-      - name: Check migrazioni allineate allo schema
+      - name: Migrations match the Prisma schema
         env:
           DATABASE_URL: postgresql://ci:ci@localhost:5432/quest_schema_check
         run: |
           pnpm exec prisma migrate deploy
           if ! pnpm exec prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code; then
-            echo "::error file=apps/services/quest/prisma/schema.prisma::Lo schema è cambiato senza una migrazione Prisma corrispondente."
+            echo "::error file=apps/services/quest/prisma/schema.prisma::The schema changed without a migration: run 'pnpm exec prisma migrate dev --name <change>' and commit it."
             exit 1
           fi
 
-      - name: Integration tests
+      - name: Integration tests (PostGIS via Testcontainers)
         run: pnpm test:integration

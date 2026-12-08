@@ -8,8 +8,8 @@
   "scripts": {
     "build": "nest build",
     "typecheck": "tsc --noEmit",
-    "lint": "oxlint --type-aware src/",
-    "format": "prettier --write \"src/**/*.ts\"",
+    "lint": "oxlint --type-aware src/ test/",
+    "format": "prettier --write \"src/**/*.ts\" \"test/**/*.ts\"",
     "postinstall": "prisma generate",
     "test": "vitest run",
     "test:watch": "vitest",
