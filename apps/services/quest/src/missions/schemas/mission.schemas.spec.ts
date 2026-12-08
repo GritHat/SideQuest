@@ -54,7 +54,7 @@ function makeSecretPublishedMission(): Mission {
 }
 
 describe('mission.schemas (RNF-03 / A-22)', () => {
-  it('strips objectives and exact location from MissionPublicView for SECRET_TIMED missions', () => {
+  it('strips objectives and exact loCATion from MissionPublicView for SECRET_TIMED missions', () => {
     const mission = makeSecretPublishedMission();
     const view = toMissionPublicView(mission);
     const serialized = JSON.stringify(view);
@@ -73,7 +73,7 @@ describe('mission.schemas (RNF-03 / A-22)', () => {
     expect(serialized).not.toContain(String(EXACT_LOCATION.lng));
   });
 
-  it('includes objectives and exact location in MissionPublicView for ORDINARY missions', () => {
+  it('includes objectives and exact loCATion in MissionPublicView for ORDINARY missions', () => {
     const draft = createDraftMission(
       {
         id: 'mission-ord-1',
@@ -108,7 +108,7 @@ describe('mission.schemas (RNF-03 / A-22)', () => {
     }
   });
 
-  it('exposes full objectives, exact location and audit fields in MissionAuthorView', () => {
+  it('exposes full objectives, exact loCATion and audit fields in MissionAuthorView', () => {
     const mission = makeSecretPublishedMission();
     const authorView = toMissionAuthorView(mission);
 

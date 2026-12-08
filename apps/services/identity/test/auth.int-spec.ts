@@ -411,7 +411,7 @@ describe('JWKS', () => {
     expect(verify(null, forged, publicKey, Buffer.from(signature, 'base64url'))).toBe(false);
   });
 
-  it('verifies an ML-DSA-44 access token via @nestjs/authentication JwksClient and JwtVerifier', async () => {
+  it('verifies an ML-DSA-44 access token via @nestjs/authentiCATion JwksClient and JwtVerifier', async () => {
     const { id, login } = await registerAndLogin();
     const token = cookies(login).sq_access.value;
     const jwksBody = (await http().get('/.well-known/jwks.json').expect(200)).body;
@@ -435,7 +435,7 @@ describe('JWKS', () => {
   });
 });
 
-describe('email verification', () => {
+describe('email verifiCATion', () => {
   const tokenFor = (email: string) =>
     mailbox.assertSent({ to: email }).link(/verify-email/).searchParams.get('token') ?? '';
 

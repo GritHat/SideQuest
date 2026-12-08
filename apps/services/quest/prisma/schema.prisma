@@ -1,5 +1,5 @@
 // The client is generated inside the package (not in node_modules/@prisma/client):
-// identity and notifications generate their own clients too, and pnpm would share one copy.
+// identity and notifiCATions generate their own clients too, and pnpm would share one copy.
 generator client {
   provider               = "prisma-client"
   output                 = "../src/generated/prisma"

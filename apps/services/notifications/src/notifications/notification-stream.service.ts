@@ -3,23 +3,23 @@ import { Observable } from 'rxjs';
 
 import { CLOCK, type Clock } from '../common/clock.js';
 import { MAX_PAGE_SIZE, type Notification } from './notification.js';
-import { NotificationHub } from './notification-hub.js';
+import { NotifiCATionHub } from './notification-hub.js';
 import { toView } from './notifications.service.js';
-import { PrismaNotificationRepository } from './prisma-notification.repository.js';
+import { PrismaNotifiCATionRepository } from './prisma-notification.repository.js';
 
 /** A comment-like event that keeps proxies from closing an idle stream. */
 export const HEARTBEAT_MS = 25_000;
 
 /**
- * A user's real-time notifications (UC-06.2, manifesto §3: SSE + `Last-Event-ID`).
- * Each event has the notification id as SSE `id`, so after a reconnection the
+ * A user's real-time notifiCATions (UC-06.2, manifesto §3: SSE + `Last-Event-ID`).
+ * Each event has the notifiCATion id as SSE `id`, so after a reconnection the
  * browser sends the last one it saw and the gap is replayed from the database.
  */
 @Injectable()
-export class NotificationStreamService {
+export class NotifiCATionStreamService {
   constructor(
-    private readonly repository: PrismaNotificationRepository,
-    private readonly hub: NotificationHub,
+    private readonly repository: PrismaNotifiCATionRepository,
+    private readonly hub: NotifiCATionHub,
     @Inject(CLOCK) private readonly clock: Clock,
   ) {}
 

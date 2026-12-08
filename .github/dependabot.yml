@@ -1,5 +1,5 @@
-# Keeps the SHA-pinned GitHub Actions up to date. Application dependencies are updated
-# deliberately in dedicated PRs (manifesto §8: no major updates after 1/3/2027).
+# Keeps the SHA-pinned GitHub Actions up to date. AppliCATion dependencies are updated
+# deliberately in dediCATed PRs (manifesto §8: no major updates after 1/3/2027).
 version: 2
 updates:
   - package-ecosystem: github-actions

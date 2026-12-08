@@ -35,7 +35,7 @@ export async function ensureStream(
 
 /**
  * Publishes an envelope on the subject named by its type, with `eventId` as the
- * message id: JetStream drops a second copy within its duplicate window (2 minutes),
+ * message id: JetStream drops a second copy within its dupliCATe window (2 minutes),
  * which covers a relay that stopped before marking the event as published.
  */
 export class JetStreamPublisher implements EventPublisher {

@@ -23,14 +23,14 @@ date: "dicembre 2026"
 Questo documento specifica i requisiti del sistema SideQuest, una piattaforma web per ideare, scoprire e completare piccole missioni sul territorio. È il primo artefatto del percorso anticipato di Ingegneria del Software (traccia, Appendice C, §C.6 punto 1 e §C.7). Serve a tre scopi:
 
 - fissare con il Committente un'interpretazione unica e verificabile della traccia, che è volutamente incompleta (traccia §A.8);
-- fornire la base per il design, l'implementazione e i test, che riportano gli stessi identificativi;
+- fornire la base per il design, l'implementazione e i test, che riportano gli stessi identifiCATivi;
 - rendere esplicite le assunzioni adottate per risolvere ambiguità e lacune.
 
-Il documento potrà essere modificato nella consegna finale. Le modifiche saranno motivate nel registro del §10.
+Il documento potrà essere modifiCATo nella consegna finale. Le modifiche saranno motivate nel registro del §10.
 
 ## Ambito e requisiti assegnati
 
-Il gruppo è composto da tre studenti e segue il percorso anticipato, con identificativo 2627_008. L'ultima cifra è 8 e 8 mod 5 = 3, quindi il primo pacchetto è D; il secondo, in ordine ciclico, è E (traccia §5). L'ambito è quindi:
+Il gruppo è composto da tre studenti e segue il percorso anticipato, con identifiCATivo 2627_008. L'ultima cifra è 8 e 8 mod 5 = 3, quindi il primo pacchetto è D; il secondo, in ordine ciclico, è E (traccia §5). L'ambito è quindi:
 
 | Area | Requisiti | Contenuto |
 |---|---|---|
@@ -48,7 +48,7 @@ I pacchetti A, B e C non sono assegnati. Dove un requisito assegnato tocca conce
 
 ## Convenzioni
 
-| Prefisso | Significato | Esempio |
+| Prefisso | SignifiCATo | Esempio |
 |---|---|---|
 | R | Requisito funzionale della traccia | R04 |
 | UC | Caso d'uso: `UC-<requisito>.<progressivo>` | UC-04.1 |
@@ -63,17 +63,17 @@ Nel testo "il Sistema" indica SideQuest nel suo insieme (SPA e back-end). I term
 
 | Termine | Definizione |
 |---|---|
-| Visitatore | Persona che usa SideQuest senza essersi autenticata. Può esplorare le missioni pubblicate ma non parteciparvi. |
-| Utente registrato | Persona con un account attivo e autenticata. Ha un *profilo* e un'*area personale*. |
+| Visitatore | Persona che usa SideQuest senza essersi autentiCATa. Può esplorare le missioni pubbliCATe ma non parteciparvi. |
+| Utente registrato | Persona con un account attivo e autentiCATa. Ha un *profilo* e un'*area personale*. |
 | Esploratore | Ruolo di un utente registrato che partecipa a una missione. |
 | Autore | Ruolo di un utente registrato che ha creato una missione o un percorso. |
 | Amministratore | Utente registrato con privilegi di gestione di utenti e contenuti. |
 | Profilo | Dati personali dell'utente registrato: *nickname* (pubblico), email e informazioni personali (riservate). |
 | Nickname | Nome pubblico e univoco con cui un utente compare nelle missioni e nelle classifiche. |
-| Missione | Sfida creata da un autore: titolo, presentazione, categoria, obiettivi, eventuale luogo, modalità, difficoltà e condizioni di partecipazione. Ha un proprio ciclo di vita (RD-01). |
+| Missione | Sfida creata da un autore: titolo, presentazione, CATegoria, obiettivi, eventuale luogo, modalità, difficoltà e condizioni di partecipazione. Ha un proprio ciclo di vita (RD-01). |
 | Missione ordinaria | Missione i cui obiettivi sono visibili a tutti già prima dell'accettazione, senza limite di tempo per il singolo tentativo. |
 | Missione segreta a tempo | Missione di cui, prima dell'accettazione, si vede solo l'*anteprima*. Gli obiettivi vengono svelati all'accettazione e da quel momento decorre una durata massima. |
-| Anteprima | Informazioni pubbliche di una missione: titolo, presentazione, categoria, difficoltà, punti, durata, zona e numero di obiettivi. Non contiene mai il testo degli obiettivi di una missione segreta. |
+| Anteprima | Informazioni pubbliche di una missione: titolo, presentazione, CATegoria, difficoltà, punti, durata, zona e numero di obiettivi. Non contiene mai il testo degli obiettivi di una missione segreta. |
 | Obiettivo | Unità completabile di una missione. Può essere *autodichiarato* oppure *con prova*. |
 | Prova | Breve testo o immagine che l'esploratore associa a un obiettivo con prova, soggetta a *verifica*. |
 | Verifica | Decisione dell'autore (o di un amministratore) che approva o respinge una prova. |
@@ -83,15 +83,15 @@ Nel testo "il Sistema" indica SideQuest nel suo insieme (SPA e back-end). I term
 | Ora del server | Ora di riferimento del Sistema. È l'unica usata per calcolare scadenze e tempo rimanente. |
 | Esito | Stato finale di un tentativo: completata, abbandonata o scaduta. |
 | Punti (XP) | Punteggio che l'esploratore riceve una sola volta per ogni tentativo completato. Il valore dipende dalla difficoltà della missione (RD-05). |
-| Missione ritirata | Missione pubblicata che l'autore ha tolto dall'esplorazione: non accetta nuovi tentativi. |
+| Missione ritirata | Missione pubbliCATa che l'autore ha tolto dall'esplorazione: non accetta nuovi tentativi. |
 | Missione invalidata | Missione che un amministratore ha dichiarato non valida. I suoi punti sono rimossi da classifiche, statistiche e badge (RD-09). |
 | Classifica | Elenco ordinato degli utenti per punti o per missioni completate in un *periodo*. |
 | Periodo | Intervallo di calendario su cui si calcola una classifica o una statistica: settimana, mese o da sempre (fuso Europe/Rome). |
 | Badge | Riconoscimento virtuale assegnato automaticamente al verificarsi di una condizione pubblica e verificabile. |
 | Statistiche personali | Dati aggregati sulle attività di un utente, visibili solo a lui. |
-| Percorso | Sequenza ordinata di missioni pubblicate e tematicamente collegate, chiamate *tappe*. |
+| Percorso | Sequenza ordinata di missioni pubbliCATe e tematicamente collegate, chiamate *tappe*. |
 | Tappa | Missione in una posizione precisa di un percorso. |
-| Missioni vicine | Missioni filtrate e ordinate per distanza da una posizione indicata dall'utente. |
+| Missioni vicine | Missioni filtrate e ordinate per distanza da una posizione indiCATa dall'utente. |
 | Zona approssimativa | Area circolare che contiene il luogo di una missione segreta senza rivelarne il punto esatto. |
 | Approfondimento | Contenuto enciclopedico ottenuto da un servizio esterno (Wikipedia) e collegato a una missione. |
 | Notifica | Messaggio persistente su un evento rilevante. Compare senza ricaricare la pagina e resta consultabile. |
@@ -160,7 +160,7 @@ Le personas sono archetipi fittizi costruiti dal gruppo a partire dalla traccia.
 | Esploratore | Primario, ruolo | Utente registrato che accetta e svolge una missione. |
 | Autore | Primario, ruolo | Utente registrato che crea, pubblica e ritira missioni, verifica le prove, compone percorsi. |
 | Amministratore | Primario, umano | Utente registrato con privilegi: gestisce gli utenti e può invalidare missioni. |
-| Tempo | Secondario, sistema | Fa scattare la scadenza dei tentativi quando l'ora del server supera la scadenza. |
+| Tempo | Secondario, sistema | Fa sCATtare la scadenza dei tentativi quando l'ora del server supera la scadenza. |
 | Servizio email | Secondario, esterno | Consegna i link di verifica dell'indirizzo email. |
 | Servizio di mappe | Secondario, esterno | Fornisce le tessere cartografiche OpenStreetMap, con attribuzione. |
 | Geolocalizzazione del browser | Secondario, esterno | Fornisce la posizione corrente, solo previo consenso dell'utente. |
@@ -200,7 +200,7 @@ Ogni requisito assegnato è stato scomposto in casi d'uso a livello di obiettivo
 | UC-01.5 | Gestire il proprio profilo | Utente registrato | Consulta e modifica nickname e informazioni personali. |
 | UC-01.6 | Eliminare il proprio account | Utente registrato | Elimina l'account e chiude tutte le sessioni attive (RD-12). |
 | UC-01.7 | Gestire gli utenti | Amministratore | Cerca utenti, ne cambia il ruolo, li sospende o li elimina. |
-| UC-01.8 | Invalidare una missione | Amministratore | Dichiara non valida una missione, con motivazione; i suoi effetti su punti e badge vengono rettificati (RD-09). |
+| UC-01.8 | Invalidare una missione | Amministratore | Dichiara non valida una missione, con motivazione; i suoi effetti su punti e badge vengono rettifiCATi (RD-09). |
 
 ## R02–R03 · Creazione, pubblicazione ed esplorazione delle missioni
 
@@ -208,14 +208,14 @@ Ogni requisito assegnato è stato scomposto in casi d'uso a livello di obiettivo
 
 | ID | Caso d'uso | Attore primario | Descrizione breve |
 |---|---|---|---|
-| UC-02.1 | Creare una missione | Autore | Prepara una bozza con titolo, presentazione, categoria, obiettivi, difficoltà, modalità (ordinaria o segreta con durata) e condizioni di partecipazione. |
-| UC-02.2 | Modificare una missione non ancora iniziata | Autore | Modifica una bozza, oppure una missione pubblicata che non ha ancora tentativi (A-01). |
+| UC-02.1 | Creare una missione | Autore | Prepara una bozza con titolo, presentazione, CATegoria, obiettivi, difficoltà, modalità (ordinaria o segreta con durata) e condizioni di partecipazione. |
+| UC-02.2 | Modificare una missione non ancora iniziata | Autore | Modifica una bozza, oppure una missione pubbliCATa che non ha ancora tentativi (A-01). |
 | UC-02.3 | Pubblicare una missione | Autore | Rende visibile la missione dopo il controllo di completezza (RD-01). |
 | UC-02.4 | Ritirare una missione | Autore | Toglie la missione dall'esplorazione; i tentativi in corso proseguono (RD-08). |
 | UC-02.5 | Indicare il luogo sulla mappa | Autore | Estende la creazione e la modifica: posiziona la missione sulla mappa. |
-| UC-03.1 | Esplorare l'elenco delle missioni | Visitatore | Scorre le missioni pubblicate con le informazioni di anteprima. |
+| UC-03.1 | Esplorare l'elenco delle missioni | Visitatore | Scorre le missioni pubbliCATe con le informazioni di anteprima. |
 | UC-03.2 | Esplorare la mappa delle missioni | Visitatore | Vede le missioni georeferenziate su una mappa interattiva; quelle segrete compaiono come zona approssimativa. |
-| UC-03.3 | Cercare e filtrare le missioni | Visitatore | Filtra per parole chiave, categoria e stato di disponibilità; estende elenco e mappa. |
+| UC-03.3 | Cercare e filtrare le missioni | Visitatore | Filtra per parole chiave, CATegoria e stato di disponibilità; estende elenco e mappa. |
 | UC-03.4 | Consultare l'anteprima di una missione | Visitatore | Apre il dettaglio pubblico di una missione, senza gli obiettivi se è segreta. |
 
 ## R04–R05 · Accettazione, progressi, prove e completamento
@@ -227,7 +227,7 @@ Ogni requisito assegnato è stato scomposto in casi d'uso a livello di obiettivo
 | UC-04 | Accettare una missione | Esploratore | Avvia un tentativo su una missione disponibile. |
 | UC-04.1 | Accettare una missione segreta a tempo | Esploratore | Specializza UC-04: svela gli obiettivi e avvia il conto alla rovescia calcolato dal server. **Formalizzato al §8.** |
 | UC-04.2 | Consultare la missione in corso | Esploratore | Vede obiettivi, progressi e tempo rimanente, anche dopo una ricarica o da un altro dispositivo. |
-| UC-04.3 | Rilevare la scadenza | Tempo | Allo scadere del tempo il tentativo diventa scaduto e l'esploratore viene notificato. |
+| UC-04.3 | Rilevare la scadenza | Tempo | Allo scadere del tempo il tentativo diventa scaduto e l'esploratore viene notifiCATo. |
 | UC-05.1 | Segnare un obiettivo come completato | Esploratore | Indica un obiettivo come concluso. |
 | UC-05.2 | Allegare una prova | Esploratore | Estende UC-05.1 per gli obiettivi con prova: allega un testo o un'immagine. |
 | UC-05.3 | Verificare le prove | Autore | Approva o respinge con motivazione le prove ricevute; include la determinazione dell'esito. |
@@ -245,9 +245,9 @@ Ogni requisito assegnato è stato scomposto in casi d'uso a livello di obiettivo
 | UC-06.3 | Consultare lo storico delle notifiche | Utente registrato | Rilegge le notifiche passate e le segna come lette. |
 | UC-16.1 | Consultare la classifica | Visitatore | Sceglie criterio (punti o missioni completate) e periodo (settimana, mese, da sempre). |
 | UC-16.2 | Individuare la propria posizione | Utente registrato | Estende UC-16.1: evidenzia la propria posizione anche se fuori dai primi 50. |
-| UC-17.1 | Consultare badge e traguardi | Utente registrato | Vede il catalogo dei badge con condizioni e progresso personale. |
-| UC-17.2 | Ottenere un badge | Utente registrato | Estende UC-05.5: quando una condizione si verifica il badge viene assegnato e notificato. |
-| UC-18.1 | Consultare le statistiche personali | Utente registrato | Vede missioni completate, tentativi falliti, tempo medio, categorie preferite e punti nel tempo. |
+| UC-17.1 | Consultare badge e traguardi | Utente registrato | Vede il CATalogo dei badge con condizioni e progresso personale. |
+| UC-17.2 | Ottenere un badge | Utente registrato | Estende UC-05.5: quando una condizione si verifica il badge viene assegnato e notifiCATo. |
+| UC-18.1 | Consultare le statistiche personali | Utente registrato | Vede missioni completate, tentativi falliti, tempo medio, CATegorie preferite e punti nel tempo. |
 
 ## Pacchetto E · Percorsi, missioni vicine e arricchimento esterno
 
@@ -255,7 +255,7 @@ Ogni requisito assegnato è stato scomposto in casi d'uso a livello di obiettivo
 
 | ID | Caso d'uso | Attore primario | Descrizione breve |
 |---|---|---|---|
-| UC-19.1 | Comporre un percorso | Utente registrato | Sceglie da 2 a 10 missioni pubblicate, le ordina e descrive il tema. |
+| UC-19.1 | Comporre un percorso | Utente registrato | Sceglie da 2 a 10 missioni pubbliCATe, le ordina e descrive il tema. |
 | UC-19.2 | Pubblicare un percorso | Utente registrato | Rende il percorso consultabile da tutti. |
 | UC-19.3 | Consultare un percorso | Visitatore | Vede l'ordine delle tappe e le condizioni per passare alla successiva. |
 | UC-19.4 | Seguire un percorso | Utente registrato | Si iscrive al percorso e ne vede il progresso complessivo; la tappa successiva si sblocca col completamento della precedente. |
@@ -275,9 +275,9 @@ Ogni requisito ha un criterio di verifica, così da poterlo collegare a un test.
 | RNF-02 | Sicurezza | Ogni operazione riservata è autorizzata dal back-end in base a identità, ruolo e proprietà della risorsa; l'interfaccia nasconde solo per comodità. | Test API: 401 senza sessione, 403 con utente non autorizzato, per ogni endpoint non pubblico. |
 | RNF-03 | Sicurezza | Gli obiettivi di una missione segreta non lasciano mai il server prima dell'accettazione: né nelle risposte, né negli eventi, né nei log. | Test API sul contenuto delle risposte pubbliche e dell'anteprima. |
 | RNF-04 | Sicurezza | Le credenziali di sessione non sono accessibili a JavaScript; le richieste che modificano dati sono protette da CSRF; gli accessi sono limitati in frequenza. | Test di integrazione; ispezione degli header. |
-| RNF-05 | Riservatezza | Sono pubblici solo nickname, missioni pubblicate, percorsi, badge e posizione in classifica. Email, informazioni personali, statistiche e posizione geografica dell'utente restano private. | Test API da visitatore e da utente terzo. |
+| RNF-05 | Riservatezza | Sono pubblici solo nickname, missioni pubbliCATe, percorsi, badge e posizione in classifica. Email, informazioni personali, statistiche e posizione geografica dell'utente restano private. | Test API da visitatore e da utente terzo. |
 | RNF-06 | Affidabilità del tempo | Scadenza e tempo rimanente si calcolano solo sull'ora del server. Ricaricare la pagina, cambiare dispositivo o alterare l'orologio locale non allunga la durata. Lo scarto mostrato è al massimo di 1 s dopo ogni risincronizzazione. | Test con orologio iniettato e con client dall'orologio spostato. |
-| RNF-07 | Integrità | Due richieste concorrenti di accettazione dello stesso utente producono al più un tentativo. Ripetere una richiesta interrotta non crea duplicati. | Test di concorrenza con richieste simultanee. |
+| RNF-07 | Integrità | Due richieste concorrenti di accettazione dello stesso utente producono al più un tentativo. Ripetere una richiesta interrotta non crea dupliCATi. | Test di concorrenza con richieste simultanee. |
 | RNF-08 | Notifiche | Una notifica compare nell'interfaccia entro 2 s dall'evento, senza ricaricare la pagina. Dopo una disconnessione, le notifiche perse vengono recuperate. | Test E2E con riconnessione simulata. |
 | RNF-09 | Usabilità | Tutti i flussi sono utilizzabili da 360 px a 1440 px di larghezza, con mouse, tastiera e touch. L'interfaccia rispetta WCAG 2.1 livello AA. | Test E2E su due viewport; analisi automatica con axe. |
 | RNF-10 | Usabilità | Gli errori sono comprensibili: ogni errore dice cosa è successo e cosa si può fare. Gli errori di rete propongono di riprovare senza perdere i dati inseriti. | Revisione dei mockup; test E2E dei casi negativi. |
@@ -293,33 +293,33 @@ Ogni requisito ha un criterio di verifica, così da poterlo collegare a un test.
 
 | ID | Regola |
 |---|---|
-| RD-01 | **Ciclo di vita della missione.** Una missione nasce come *bozza*, visibile solo all'autore. Diventa *pubblicata* solo se ha titolo, presentazione, categoria, difficoltà e da 1 a 10 obiettivi; le missioni segrete devono avere una durata tra 5 e 240 minuti. Una missione pubblicata può essere *ritirata* dall'autore o *invalidata* da un amministratore. Una bozza si può eliminare. |
+| RD-01 | **Ciclo di vita della missione.** Una missione nasce come *bozza*, visibile solo all'autore. Diventa *pubbliCATa* solo se ha titolo, presentazione, CATegoria, difficoltà e da 1 a 10 obiettivi; le missioni segrete devono avere una durata tra 5 e 240 minuti. Una missione pubbliCATa può essere *ritirata* dall'autore o *invalidata* da un amministratore. Una bozza si può eliminare. |
 | RD-02 | **Ciclo di vita del tentativo.** Un tentativo nasce *in corso* all'accettazione. Diventa *in verifica* quando tutti gli obiettivi sono segnati e almeno una prova attende verifica. Termina in uno di tre esiti: *completata*, *abbandonata* o *scaduta*. Gli esiti sono definitivi. |
-| RD-03 | **Disponibilità.** Una missione è disponibile per un utente se è pubblicata, non ritirata né invalidata, è dentro la propria finestra di disponibilità (se l'autore l'ha impostata) e l'utente non ne è l'autore né ha già un tentativo su di essa. |
+| RD-03 | **Disponibilità.** Una missione è disponibile per un utente se è pubbliCATa, non ritirata né invalidata, è dentro la propria finestra di disponibilità (se l'autore l'ha impostata) e l'utente non ne è l'autore né ha già un tentativo su di essa. |
 | RD-04 | **Completamento.** Un tentativo è completato quando tutti gli obiettivi sono segnati entro la scadenza e tutte le prove richieste sono approvate. Una prova respinta riporta il suo obiettivo da completare; se intanto la scadenza è passata, il tentativo è scaduto. |
 | RD-05 | **Punti.** I punti dipendono dalla difficoltà fissata alla pubblicazione: facile 60, media 120, difficile 200. Sono accreditati una sola volta, quando il tentativo diventa completato. Tentativi abbandonati o scaduti valgono 0. |
 | RD-06 | **Scadenza.** Per una missione segreta, scadenza = istante di accettazione + durata, entrambi letti dall'orologio del server. Un'azione ricevuta in un istante maggiore o uguale alla scadenza è fuori tempo (A-03). Per una missione ordinaria il tentativo scade solo alla fine della finestra di disponibilità, se impostata. |
 | RD-07 | **Verifica.** Solo l'autore della missione, o un amministratore, può verificare le prove. Respingere una prova richiede una motivazione. |
 | RD-08 | **Ritiro.** Una missione ritirata non accetta nuovi tentativi e non compare nell'esplorazione. I tentativi in corso proseguono fino all'esito; i punti già ottenuti restano validi. |
-| RD-09 | **Invalidazione.** Un amministratore invalida una missione con una motivazione registrata. I tentativi in corso terminano senza punti. I punti già ottenuti con quella missione sono tolti da classifiche e statistiche, i badge non più giustificati vengono revocati e gli utenti coinvolti ricevono una notifica. |
-| RD-10 | **Classifiche.** Due criteri: punti, oppure numero di missioni completate. Tre periodi di calendario nel fuso Europe/Rome: settimana corrente (da lunedì), mese corrente, da sempre. Contano solo i tentativi completati nel periodo e non invalidati. A parità di valore gli utenti hanno la stessa posizione (1, 2, 2, 4). Si mostrano i primi 50 e la posizione dell'utente autenticato. |
-| RD-11 | **Badge.** Il catalogo iniziale ha condizioni pubbliche e verificabili sui soli tentativi completati e non invalidati: *Primi passi* (1 missione completata), *Esploratore* (10), *Poliedrico* (missioni completate in 3 categorie diverse), *Costante* (almeno una missione completata in 4 settimane consecutive), *Contro il tempo* (5 missioni segrete a tempo completate), *Viandante* (1 percorso completato). Ogni badge si ottiene una sola volta. |
-| RD-12 | **Eliminazione dell'account.** Eliminare l'account chiude tutte le sessioni e rende anonimi i contenuti pubblicati (autore "utente eliminato"). Le missioni dell'utente vengono ritirate e i suoi tentativi in corso abbandonati. Le classifiche non mostrano più l'utente. |
-| RD-13 | **Statistiche personali.** Comprendono: missioni completate; tentativi falliti (abbandonati più scaduti); tempo medio di completamento (dall'accettazione all'ultimo obiettivo segnato); le tre categorie con più missioni completate; punti per settimana nelle ultime 12 settimane. Escludono le missioni invalidate. |
-| RD-14 | **Percorsi.** Un percorso ha da 2 a 10 tappe, tutte missioni pubblicate, anche di altri autori. La tappa k si sblocca quando la tappa k−1 è completata. Il progresso è il rapporto tra tappe completate e tappe valide. Un percorso è completato quando tutte le tappe valide sono completate. |
+| RD-09 | **Invalidazione.** Un amministratore invalida una missione con una motivazione registrata. I tentativi in corso terminano senza punti. I punti già ottenuti con quella missione sono tolti da classifiche e statistiche, i badge non più giustifiCATi vengono revoCATi e gli utenti coinvolti ricevono una notifica. |
+| RD-10 | **Classifiche.** Due criteri: punti, oppure numero di missioni completate. Tre periodi di calendario nel fuso Europe/Rome: settimana corrente (da lunedì), mese corrente, da sempre. Contano solo i tentativi completati nel periodo e non invalidati. A parità di valore gli utenti hanno la stessa posizione (1, 2, 2, 4). Si mostrano i primi 50 e la posizione dell'utente autentiCATo. |
+| RD-11 | **Badge.** Il CATalogo iniziale ha condizioni pubbliche e verificabili sui soli tentativi completati e non invalidati: *Primi passi* (1 missione completata), *Esploratore* (10), *Poliedrico* (missioni completate in 3 CATegorie diverse), *Costante* (almeno una missione completata in 4 settimane consecutive), *Contro il tempo* (5 missioni segrete a tempo completate), *Viandante* (1 percorso completato). Ogni badge si ottiene una sola volta. |
+| RD-12 | **Eliminazione dell'account.** Eliminare l'account chiude tutte le sessioni e rende anonimi i contenuti pubbliCATi (autore "utente eliminato"). Le missioni dell'utente vengono ritirate e i suoi tentativi in corso abbandonati. Le classifiche non mostrano più l'utente. |
+| RD-13 | **Statistiche personali.** Comprendono: missioni completate; tentativi falliti (abbandonati più scaduti); tempo medio di completamento (dall'accettazione all'ultimo obiettivo segnato); le tre CATegorie con più missioni completate; punti per settimana nelle ultime 12 settimane. Escludono le missioni invalidate. |
+| RD-14 | **Percorsi.** Un percorso ha da 2 a 10 tappe, tutte missioni pubbliCATe, anche di altri autori. La tappa k si sblocca quando la tappa k−1 è completata. Il progresso è il rapporto tra tappe completate e tappe valide. Un percorso è completato quando tutte le tappe valide sono completate. |
 | RD-15 | **Missioni vicine.** La distanza è quella geodetica dal luogo della missione o, per le segrete, dal centro della zona approssimativa. Si escludono le missioni senza luogo. Raggi selezionabili: 1, 5, 10 e 25 km, predefinito 5 km. Il risultato è ordinato per distanza crescente. |
 | RD-16 | **Zona approssimativa.** Prima dell'accettazione, il luogo di una missione segreta si mostra come un cerchio di 300 m di raggio che contiene il punto esatto, senza che questo ne sia il centro. Il punto esatto si vede solo dopo l'accettazione. |
 | RD-17 | **Approfondimento.** Una missione può essere collegata a una sola voce di Wikipedia in italiano. Il Sistema mostra sintesi, eventuale immagine, collegamento alla voce e attribuzione CC BY-SA. I contenuti sono conservati per 24 ore. |
 
 # Assunzioni
 
-La traccia è volutamente incompleta (traccia §A.1 e §A.8). Le assunzioni seguenti risolvono le ambiguità rilevanti per i requisiti assegnati. Per ciascuna è indicata l'alternativa scartata, per renderne esplicita la motivazione. Le assunzioni A-01 … A-14 riprendono la numerazione del documento *Scelte architetturali*; A-10 … A-13 riguardano pacchetti non assegnati e sono omesse.
+La traccia è volutamente incompleta (traccia §A.1 e §A.8). Le assunzioni seguenti risolvono le ambiguità rilevanti per i requisiti assegnati. Per ciascuna è indiCATa l'alternativa scartata, per renderne esplicita la motivazione. Le assunzioni A-01 … A-14 riprendono la numerazione del documento *Scelte architetturali*; A-10 … A-13 riguardano pacchetti non assegnati e sono omesse.
 
 | ID | Ambiguità | Decisione | Alternativa scartata e motivo | Req. |
 |---|---|---|---|---|
 | A-01 | Cosa si può modificare dopo la pubblicazione? | Tutto, finché la missione non ha tentativi. Dopo il primo tentativo si può solo ritirarla; per cambiarla si crea una nuova missione. | Modifica libera: chi partecipa vedrebbe cambiare gli obiettivi durante il tentativo. | R02 |
 | A-02 | Quanti tentativi per utente e missione? | Uno solo, non ripetibile dopo un esito. | Più tentativi: complica punti, classifiche e prove già viste. | R04, R05, R16 |
-| A-03 | Un'azione al limite della scadenza è in tempo? | Conta l'istante di ricezione sul server; un'azione ricevuta esattamente alla scadenza è fuori tempo. Una prova ricevuta in tempo resta valida anche se verificata dopo. | Periodo di tolleranza: sposta solo il confine e va comunque documentato. | R04, R05 |
+| A-03 | Un'azione al limite della scadenza è in tempo? | Conta l'istante di ricezione sul server; un'azione ricevuta esattamente alla scadenza è fuori tempo. Una prova ricevuta in tempo resta valida anche se verifiCATa dopo. | Periodo di tolleranza: sposta solo il confine e va comunque documentato. | R04, R05 |
 | A-04 | Chi verifica le prove? | Gli obiettivi sono autodichiarati oppure con prova. Le prove le verifica l'autore o, in sua assenza, un amministratore. L'autore non può partecipare alle proprie missioni. | Solo autodichiarazione: veloce ma poco credibile per le foto. | R05 |
 | A-05 | Si può abbandonare e riprendere? | L'abbandono è definitivo, senza punti, e genera una notifica all'autore. | Pausa e ripresa: aggirerebbe il timer. | R05 |
 | A-06 | Quando si riconosce una scadenza? | A ogni lettura e scrittura del tentativo, più un controllo periodico che chiude i tentativi scaduti e invia le notifiche. | Solo controllo periodico: per un intervallo lo stato mostrato sarebbe incoerente. | R04 |
@@ -332,7 +332,7 @@ La traccia è volutamente incompleta (traccia §A.1 e §A.8). Le assunzioni segu
 | A-17 | I badge si possono perdere? | Solo per invalidazione di una missione che li giustificava (RD-09). | Badge irrevocabili: classifiche e badge diventerebbero incoerenti tra loro. | R17 |
 | A-18 | Le statistiche di un utente sono visibili ad altri? | No, nemmeno agli amministratori. | Statistiche pubbliche: esporrebbero abitudini e orari degli utenti. | R18 |
 | A-19 | Cosa succede a un percorso se una tappa fallisce? | Il percorso non può più essere completato, perché ogni missione ammette un solo tentativo (A-02); il progresso resta visibile. | Tappa ripetibile: in contrasto con A-02. | R19 |
-| A-20 | Cosa succede a un percorso se una tappa viene ritirata o invalidata? | La tappa diventa non valida e non conta nel progresso; chi segue il percorso viene avvisato. | Percorso bloccato: punirebbe chi lo segue per una scelta altrui. | R19 |
+| A-20 | Cosa succede a un percorso se una tappa viene ritirata o invalidata? | La tappa diventa non valida e non conta nel progresso; chi segue il percorso viene avvisato. | Percorso blocCATo: punirebbe chi lo segue per una scelta altrui. | R19 |
 | A-21 | La posizione dell'utente viene salvata? | No: si usa solo per la singola ricerca e non viene registrata. | Salvarla per proporre missioni: un dato sensibile senza un requisito che lo chieda. | R20 |
 | A-22 | Il luogo di una missione segreta può rivelarne gli obiettivi? | Prima dell'accettazione si mostra solo la zona approssimativa (RD-16). | Punto esatto: potrebbe svelare la soluzione. | R03, R04 |
 | A-23 | Quale servizio esterno e con quale utilità? | Wikipedia in italiano (API REST pubblica): dà all'esploratore il contesto storico e culturale del luogo, utile a risolvere e apprezzare la missione. Le richieste si identificano con uno User-Agent come chiede Wikimedia. | Servizi a pagamento o con chiave: rendono la demo dipendente da credenziali. | R21 |
@@ -340,11 +340,11 @@ La traccia è volutamente incompleta (traccia §A.1 e §A.8). Le assunzioni segu
 
 # Caso d'uso formalizzato: UC-04.1
 
-Per la consegna anticipata è richiesto almeno un caso d'uso formalizzato, escluse registrazione e autenticazione (traccia §C.6, 1.e). Abbiamo scelto UC-04.1 perché concentra le regole più delicate del nucleo: segreti che non devono trapelare, tempo deciso dal server, unicità del tentativo con richieste concorrenti o ripetute.
+Per la consegna anticipata è richiesto almeno un caso d'uso formalizzato, escluse registrazione e autenticazione (traccia §C.6, 1.e). Abbiamo scelto UC-04.1 perché concentra le regole più deliCATe del nucleo: segreti che non devono trapelare, tempo deciso dal server, unicità del tentativo con richieste concorrenti o ripetute.
 
 ## Descrizione testuale (template di Cockburn)
 
-Le tabelle dei flussi hanno una colonna per l'attore principale, una per l'attore secondario e una per il Sistema. Ogni riga è un passo e la cella di chi agisce descrive l'azione, con il dettaglio utile all'implementazione. Le etichette <span class="mk">M1</span>…<span class="mk">M8</span> rimandano ai mockup del §8.2; gli identificativi RD, RNF e A rimandano ai §5–7.
+Le tabelle dei flussi hanno una colonna per l'attore principale, una per l'attore secondario e una per il Sistema. Ogni riga è un passo e la cella di chi agisce descrive l'azione, con il dettaglio utile all'implementazione. Le etichette <span class="mk">M1</span>…<span class="mk">M8</span> rimandano ai mockup del §8.2; gli identifiCATivi RD, RNF e A rimandano ai §5–7.
 
 ```{=html}
 <table class="uc-head">

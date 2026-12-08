@@ -6,18 +6,18 @@ import { inject } from 'vitest';
 import { APP_OPTIONS, configureApp } from '../src/app.setup.js';
 import { UuidV7Generator } from '../src/common/id-generator.js';
 import { PrismaInbox } from '../src/inbox/prisma-inbox.js';
-import type { NewNotification } from '../src/notifications/notification.js';
-import { NotificationHub } from '../src/notifications/notification-hub.js';
-import { PrismaNotificationRepository } from '../src/notifications/prisma-notification.repository.js';
+import type { NewNotifiCATion } from '../src/notifications/notification.js';
+import { NotifiCATionHub } from '../src/notifications/notification-hub.js';
+import { PrismaNotifiCATionRepository } from '../src/notifications/prisma-notification.repository.js';
 import { AUDIENCE, FakeIdentity, ISSUER } from './auth.js';
 import { SseClient } from './sse.js';
 
 describe('Inbox stream (GET /api/notifications/inbox/stream)', () => {
   let app: NestExpressApplication;
   let identity: FakeIdentity;
-  let repository: PrismaNotificationRepository;
+  let repository: PrismaNotifiCATionRepository;
   let inbox: PrismaInbox;
-  let hub: NotificationHub;
+  let hub: NotifiCATionHub;
   let url: string;
   const ids = new UuidV7Generator();
   const clients: SseClient[] = [];
@@ -40,9 +40,9 @@ describe('Inbox stream (GET /api/notifications/inbox/stream)', () => {
     await app.listen(0, '127.0.0.1');
     const { port } = app.getHttpServer().address() as AddressInfo;
     url = `http://127.0.0.1:${port}/api/notifications/inbox/stream`;
-    repository = app.get(PrismaNotificationRepository);
+    repository = app.get(PrismaNotifiCATionRepository);
     inbox = app.get(PrismaInbox);
-    hub = app.get(NotificationHub);
+    hub = app.get(NotifiCATionHub);
   });
 
   afterEach(() => clients.splice(0).forEach((c) => c.close()));
@@ -65,10 +65,10 @@ describe('Inbox stream (GET /api/notifications/inbox/stream)', () => {
     return client;
   }
 
-  /** Stores notifications as the event consumer will, then hands them to the hub. */
+  /** Stores notifiCATions as the event consumer will, then hands them to the hub. */
   async function deliver(recipientId: string, count = 1): Promise<string[]> {
     const createdAt = new Date();
-    const items: NewNotification[] = Array.from({ length: count }, (_, i) => ({
+    const items: NewNotifiCATion[] = Array.from({ length: count }, (_, i) => ({
       id: ids.next(),
       recipientId,
       type: 'quest.attempt.accepted',
@@ -97,7 +97,7 @@ describe('Inbox stream (GET /api/notifications/inbox/stream)', () => {
     );
   });
 
-  it('streams the caller’s new notifications, and only theirs', async () => {
+  it('streams the caller’s new notifiCATions, and only theirs', async () => {
     const me = ids.next();
     const client = await open(me);
     expect(client.response.status).toBe(200);

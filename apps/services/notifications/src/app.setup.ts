@@ -8,7 +8,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 
 export const API_PREFIX = 'api/notifications';
 
-/** Options for NestFactory.create / createNestApplication: built-in cookie parsing. */
+/** Options for NestFactory.create / createNestAppliCATion: built-in cookie parsing. */
 export const APP_OPTIONS: NestApplicationOptions = { cookies: {} };
 
 /**

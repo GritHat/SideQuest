@@ -11,11 +11,11 @@ Questo documento fissa le scelte **definitive** del progetto. Codice, PR, docume
 ## 0. Regole inviolabili
 
 1. **La traccia ufficiale prevale** su questo manifesto e su qualsiasi altro documento. Nel dubbio si rilegge la traccia, non si interpreta.
-2. **Tre microservizi applicativi** (`identity`, `quest`, `notifications`), una SPA e un gateway. Non si aggiungono servizi e non se ne fondono.
+2. **Tre microservizi appliCATivi** (`identity`, `quest`, `notifications`), una SPA e un gateway. Non si aggiungono servizi e non se ne fondono.
 3. **Ogni servizio possiede i propri dati.** Nessuna query, join o foreign key verso il database di un altro servizio. Tra servizi si comunica solo con HTTP (contratto OpenAPI) o eventi (contratto versionato).
 4. **Il server è autorevole.** Timer, segreti, punti, progressi e permessi si decidono sul server. Gli obiettivi segreti non lasciano mai il server prima dell'accettazione: né nel JSON, né negli eventi, né nei log.
 5. **Gli schemi zod sono l'unica fonte di verità.** Da essi derivano validazione, OpenAPI, client generato e schemi degli eventi. Nessun DTO scritto a mano in parallelo.
-6. **Ogni input esterno viene validato** (`StandardSchemaValidationPipe` globale). Ogni endpoint non pubblico richiede autenticazione, e ogni risorsa ha una policy di accesso verificata nel servizio che la possiede.
+6. **Ogni input esterno viene validato** (`StandardSchemaValidationPipe` globale). Ogni endpoint non pubblico richiede autenticazione, e ogni risorsa ha una policy di accesso verifiCATa nel servizio che la possiede.
 7. **Non si fa merge senza CI verde**, review approvata e conversazioni risolte. Nessun push diretto su `main` o `development`.
 8. **Ogni modifica a contratti (OpenAPI, eventi) o schema DB** passa da una PR che aggiorna anche contratto, migrazione, client generato e test, nella stessa PR.
 9. **Nessun segreto nel repository**, nessuna dipendenza installata né file compilato nelle consegne.
@@ -56,13 +56,13 @@ Il documento *Scelte architetturali* (§1.2) è **superato** su questi punti: le
 | Interazione | Decisione |
 |---|---|
 | SPA → servizi | REST/JSON via gateway sullo stesso dominio: `/api/identity/*`, `/api/quests/*`, `/api/notifications/*`, `/.well-known/jwks.json` |
-| Autenticazione per richiesta | Access token JWT firmato da `identity`, verificato **localmente** da ogni servizio tramite JWKS (cache e rotazione per `kid`) |
+| Autenticazione per richiesta | Access token JWT firmato da `identity`, verifiCATo **localmente** da ogni servizio tramite JWKS (cache e rotazione per `kid`) |
 | Eventi | **NATS JetStream** (ADR-04: A) con **transactional outbox** nel servizio produttore e **inbox idempotente** (`eventId` univoco) nel consumer. Client ufficiale `@nats-io/jetstream` con consumer durable pull, **non** il transporter NATS di Nest |
 | Real time verso la SPA | **SSE** (ADR-11: A) con `Last-Event-ID`; alla riconnessione si recupera il gap dall'inbox persistente; polling come fallback tramite TanStack Query |
 | Consistenza | Transazione ACID locale + outbox (ADR-15: A). **Nessuna saga e nessun 2PC.** Un evento può ritardare la UI, mai cambiare l'esito di un comando già confermato |
 
 **Catalogo eventi v1** (nome `<servizio>.<aggregato>.<fatto>.v<N>`):
-`identity.user.registered`, `identity.user.profile-changed`, `identity.user.status-changed`, `quest.mission.published`, `quest.mission.withdrawn`, `quest.attempt.accepted`, `quest.attempt.finished` (esito, categoria, XP, durata), `quest.attempt.invalidated`, `quest.evidence.reviewed`.
+`identity.user.registered`, `identity.user.profile-changed`, `identity.user.status-changed`, `quest.mission.published`, `quest.mission.withdrawn`, `quest.attempt.accepted`, `quest.attempt.finished` (esito, CATegoria, XP, durata), `quest.attempt.invalidated`, `quest.evidence.reviewed`.
 
 Busta dell'evento come nel documento §12.2 (`eventId` UUIDv7, `occurredAt`, `producer`, `aggregateId`, `aggregateVersion`, `correlationId`, `payload`). **Mai** password, token, email od obiettivi segreti negli eventi. I nickname arrivano agli altri servizi tramite `identity.user.*` e sono salvati nella proiezione locale `user_profiles`.
 
@@ -81,7 +81,7 @@ Busta dell'evento come nel documento §12.2 (`eventId` UUIDv7, `occurredAt`, `pr
 | 09 | Stato SPA | **TanStack Query** per lo stato server; invalidazione su mutazioni ed eventi SSE; nessuno stato autorevole nel browser | Redux; fetch + useEffect |
 | 10 | Identità | §5 | Keycloak/OIDC; JWT senza sessioni |
 | 11 | Real time | **SSE** + inbox + fallback polling | WebSocket; solo polling |
-| 12 | Prove fotografiche | **Postgres (`evidence_blobs`, `bytea`) dietro `EvidenceStoragePort`**: massimo 5 MB, MIME verificato sui byte iniziali, lettura solo per gli autorizzati. Salvataggio atomico con i metadati, quindi niente oggetti orfani | **MinIO** (Community Edition senza immagini ufficiali e non più mantenuta da fine 2025); filesystem |
+| 12 | Prove fotografiche | **Postgres (`evidence_blobs`, `bytea`) dietro `EvidenceStoragePort`**: massimo 5 MB, MIME verifiCATo sui byte iniziali, lettura solo per gli autorizzati. Salvataggio atomico con i metadati, quindi niente oggetti orfani | **MinIO** (Community Edition senza immagini ufficiali e non più mantenuta da fine 2025); filesystem |
 | 13 | Test | §7 | Solo E2E; solo unit |
 | 14 | Repository, CI, deploy | **Monorepo pnpm workspaces + Turborepo**; **Docker Compose** (obbligatorio per INGSW) con healthcheck e seed; **GitHub Actions**; **SonarQube Cloud** per il backend. Flusso dei branch: ADR-19 (§8) | Kubernetes; solo `npm run dev`; squash verso `development` |
 | 15 | Consistenza | Transazione locale + outbox | Saga; 2PC |
@@ -90,7 +90,7 @@ Busta dell'evento come nel documento §12.2 (`eventId` UUIDv7, `occurredAt`, `pr
 | 18 | Osservabilità | **Log JSON** con il logger integrato di Nest, `requestId`/`correlationId` propagati da HTTP fino agli eventi. OpenTelemetry e Jaeger fuori scope; si valutano solo dopo G7 con un nuovo ADR. **Via `@nestjs/observe` e `AGENTS.md`** (SaaS esterno) | OTel subito; osservabilità gestita |
 
 **Pacchetto E, scelte specifiche:**
-- R20: posizione `geography(Point,4326)`, ordinamento con `ST_Distance` e filtro con `ST_DWithin`. La posizione di riferimento arriva dalla Geolocation API del browser, previo consenso; in alternativa da un punto scelto sulla mappa (sempre disponibile).
+- R20: posizione `geography(Point,4326)`, ordinamento con `ST_Distance` e filtro con `ST_DWithin`. La posizione di riferimento arriva dalla GeoloCATion API del browser, previo consenso; in alternativa da un punto scelto sulla mappa (sempre disponibile).
 - R21: API esterna **Wikipedia REST** (`page/summary`, geosearch), dietro `EnrichmentPort`, con timeout 1.500 ms, al massimo un retry e risultato salvato in `enrichments` con `status`, `fetchedAt`, fonte e attribuzione (CC BY-SA). Se il servizio non risponde: `status=unavailable` e la missione resta pienamente utilizzabile.
 - R19: i percorsi sono sequenze ordinate di missioni; la tappa successiva si sblocca quando la precedente risulta `SUCCEEDED`.
 
@@ -104,7 +104,7 @@ Busta dell'evento come nel documento §12.2 (`eventId` UUIDv7, `occurredAt`, `pr
 
 - **Password:** Argon2id; lunghezza 12–128; confronto con hash fittizio per tempi costanti.
 - **Sessione:** refresh token opaco con rotazione e rilevamento del riuso. È salvato **in Postgres** (`sessions` + `refresh_tokens`, solo hash) tramite un `RefreshTokenStore` di `@nestjs/authentication` che supera `authenticationStoreContract({ concurrent: true })`. **Niente Redis.**
-- **Access token:** JWT **ML-DSA-44** (FIPS 204, crittografia post-quantum; vedi [ADR-20](adr/ADR-20-crittografia-post-quantum-jwt-ml-dsa.md)) con `kid`, `iss` e `aud` obbligatori, **TTL 10 minuti**. Claim: `sub`, `roles`, `amr`, `jti`. **Niente email né dati personali** (con la firma ML-DSA-44 il cookie `sq_access` lascia ~430 byte di margine prima del limite di 4 KiB: ogni nuovo claim va verificato rispetto a questo margine). Chiave pubblica esposta su `/.well-known/jwks.json` in formato JWK `AKP`.
+- **Access token:** JWT **ML-DSA-44** (FIPS 204, crittografia post-quantum; vedi [ADR-20](adr/ADR-20-crittografia-post-quantum-jwt-ml-dsa.md)) con `kid`, `iss` e `aud` obbligatori, **TTL 10 minuti**. Claim: `sub`, `roles`, `amr`, `jti`. **Niente email né dati personali** (con la firma ML-DSA-44 il cookie `sq_access` lascia ~430 byte di margine prima del limite di 4 KiB: ogni nuovo claim va verifiCATo rispetto a questo margine). Chiave pubblica esposta su `/.well-known/jwks.json` in formato JWK `AKP`.
 - **Cookie:** `HttpOnly`, `SameSite=Strict`, `Secure` in produzione.
   - `sq_access`: `Path=/api`, durata pari al TTL del token.
   - `sq_refresh`: `Path=/api/identity`, durata 30 giorni.
@@ -114,15 +114,15 @@ Busta dell'evento come nel documento §12.2 (`eventId` UUIDv7, `occurredAt`, `pr
 - **Revoca:** logout (basato sul solo cookie di refresh); `revokeAll` alla sospensione, alla disattivazione e alla cancellazione dell'account. Un access token resta valido fino alla scadenza naturale (al massimo 10 minuti): limite accettato e documentato.
 - **Autorizzazione:** i `roles` del token servono solo come guard grossolano. Le policy sulle risorse (autore, partecipante, moderatore) si verificano sempre nel servizio proprietario, sui suoi dati.
 - **Rate limit:** `@nestjs/throttler` con `trust proxy` attivo dietro il gateway; limite stretto su login, registrazione e refresh.
-- **Configurazione:** `@nestjs/config` con schema zod; se la configurazione non è valida il servizio non parte. Niente `process.env` nel codice applicativo.
+- **Configurazione:** `@nestjs/config` con schema zod; se la configurazione non è valida il servizio non parte. Niente `process.env` nel codice appliCATivo.
 
 ## 6. Convenzioni di API e codice
 
 - **Errori:** RFC 9457 `application/problem+json`, con lo stesso formato in tutti i servizi. Codici: 400, 401, 403, 404, 409, 410, 422, 429, 503.
 - **Path:** prefisso globale `/api/<servizio>` impostato nel servizio stesso; risorse al plurale; le transizioni di stato sono azioni esplicite (`POST /missions/:id/publish`).
 - **Idempotenza:** header `Idempotency-Key` sui comandi critici (accettazione, invio prove, review).
-- **Paginazione:** `limit` (massimo 50) e `cursor` per le liste che crescono, cioè notifiche e ledger; `limit`/`offset` per i cataloghi.
-- **Identificativi:** UUIDv7. **Tempo:** UTC ISO-8601, porta `Clock` iniettata (vietato chiamare `new Date()` nel dominio).
+- **Paginazione:** `limit` (massimo 50) e `cursor` per le liste che crescono, cioè notifiche e ledger; `limit`/`offset` per i CATaloghi.
+- **IdentifiCATivi:** UUIDv7. **Tempo:** UTC ISO-8601, porta `Clock` iniettata (vietato chiamare `new Date()` nel dominio).
 - **DTO:** viste pubbliche e private sempre distinte (`MissionPublicView` ≠ `MissionParticipantView`).
 - **Linguaggio:** codice, commit e nomi in inglese; documentazione d'esame in italiano.
 - **Qualità:** TypeScript strict; **oxlint** (type-aware) + **Prettier**; nessun `any` non motivato.
@@ -134,7 +134,7 @@ Busta dell'evento come nel documento §12.2 (`eventId` UUIDv7, `occurredAt`, `pr
 | Unit / dominio | **Vitest**, repository finti, `FakeClock` | Ogni use case e policy. INGSW: ≥ 2 metodi non banali con ≥ 2 parametri, progettati per classi di equivalenza e valori limite |
 | Integrazione API | **Vitest + Supertest + Testcontainers** (Postgres/PostGIS, NATS reali) | Ogni endpoint: caso positivo, 401/403, input non valido |
 | Contratti | Confronto OpenAPI, test di contratto degli store, schemi degli eventi | Ogni PR che tocca API o eventi |
-| E2E | **Playwright** + `@axe-core/playwright` | ≥ 15 scenari (catalogo E01–E15 + EP-D + EP-E del documento §8.2), almeno uno negativo/autorizzativo per requisito |
+| E2E | **Playwright** + `@axe-core/playwright` | ≥ 15 scenari (CATalogo E01–E15 + EP-D + EP-E del documento §8.2), almeno uno negativo/autorizzativo per requisito |
 
 Gate di CI per il merge: typecheck, lint, unit, integrazione, diff OpenAPI, E2E smoke. Clock iniettato, mai `sleep` reali. Test plan INGSW su R04 (documento §8.4).
 
@@ -154,7 +154,7 @@ infra/{compose.yaml,caddy/} · tests/e2e · docs/{adr,requirements,architecture,
 
 ## 9. Assunzioni di dominio di partenza (SRS: modificabili solo con ADR)
 
-A-02 un tentativo per utente e missione · A-03 conta l'orario di ricezione sul server; `t = deadline` è **fuori tempo** · A-05 `ABANDONED` è definitivo, senza XP · A-06 la scadenza si verifica a ogni lettura e scrittura, più un job periodico · A-07 pubblico solo il nickname · A-08 XP fissi per versione pubblicata, assegnati una sola volta · A-09 soft delete / invalidazione con compensazione · A-14 l'arricchimento esterno non è mai bloccante.
+A-02 un tentativo per utente e missione · A-03 conta l'orario di ricezione sul server; `t = deadline` è **fuori tempo** · A-05 `ABANDONED` è definitivo, senza XP · A-06 la scadenza si verifica a ogni lettura e scrittura, più un job periodico · A-07 pubblico solo il nickname · A-08 XP fissi per versione pubbliCATa, assegnati una sola volta · A-09 soft delete / invalidazione con compensazione · A-14 l'arricchimento esterno non è mai bloccante.
 
 ## 10. Come si modifica questo manifesto
 

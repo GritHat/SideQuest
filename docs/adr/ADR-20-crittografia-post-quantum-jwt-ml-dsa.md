@@ -4,11 +4,11 @@
 
 ## Contesto
 
-Il manifesto 1.0 (§5, ADR-10) prevedeva access token JWT firmati con **RS256** (RSA-2048) da `identity` e verificati localmente dagli altri servizi tramite `/.well-known/jwks.json`.
+Il manifesto 1.0 (§5, ADR-10) prevedeva access token JWT firmati con **RS256** (RSA-2048) da `identity` e verifiCATi localmente dagli altri servizi tramite `/.well-known/jwks.json`.
 
 A fronte delle raccomandazioni di sicurezza verso la transizione alla crittografia post-quantum (standard NIST FIPS 204), vogliamo sostituire la firma asimmetrica RSA con uno schema post-quantum mantenendo invariati:
 
-- il modello asimmetrico (**chiave privata solo su `identity`**, verifica locale tramite chiave pubblica pubblicata su `/.well-known/jwks.json` con rotazione per `kid`);
+- il modello asimmetrico (**chiave privata solo su `identity`**, verifica locale tramite chiave pubblica pubbliCATa su `/.well-known/jwks.json` con rotazione per `kid`);
 - il trasporto dell'access token nel singolo cookie `HttpOnly`, `SameSite=Strict` (`sq_access`, limite RFC 6265 di **4.096 byte**);
 - il supporto nativo del runtime senza dipendenze crittografiche esterne (Node.js 24 LTS con OpenSSL 3.5+ espone nativamente ML-DSA in `node:crypto`, inclusa l'esportazione JWK `kty: "AKP"`).
 
@@ -31,14 +31,14 @@ A fronte delle raccomandazioni di sicurezza verso la transizione alla crittograf
 
 ## Conseguenze
 
-- **Dimensione del cookie `sq_access`:** passa da ~600 byte (RS256) a ~3.660 byte (ML-DSA-44, con `Secure` e ruoli estesi), lasciando un margine residuo di circa **430 byte** prima del limite di 4.096 byte di RFC 6265. I payload degli access token devono restare minimali (`sub`, `roles`, `amr`, `jti`, `iss`, `aud`, `iat`, `exp`, senza dati personali), come già previsto dall'ADR-10, e **ogni nuovo claim** introdotto nell'access token va verificato rispetto a questo margine.
+- **Dimensione del cookie `sq_access`:** passa da ~600 byte (RS256) a ~3.660 byte (ML-DSA-44, con `Secure` e ruoli estesi), lasciando un margine residuo di circa **430 byte** prima del limite di 4.096 byte di RFC 6265. I payload degli access token devono restare minimali (`sub`, `roles`, `amr`, `jti`, `iss`, `aud`, `iat`, `exp`, senza dati personali), come già previsto dall'ADR-10, e **ogni nuovo claim** introdotto nell'access token va verifiCATo rispetto a questo margine.
 - **Requisito di runtime:** tutti gli ambienti (sviluppo, CI, container di produzione) devono usare Node.js `>= 24.7.0` con OpenSSL `>= 3.5` (supporto nativo ML-DSA in `node:crypto`).
-- **Manutenzione della patch:** agli aggiornamenti di `@nestjs/authentication` va verificato se upstream ha aggiunto ML-DSA; in caso contrario la patch in `patches/` va riallineata alla nuova versione.
+- **Manutenzione della patch:** agli aggiornamenti di `@nestjs/authentication` va verifiCATo se upstream ha aggiunto ML-DSA; in caso contrario la patch in `patches/` va riallineata alla nuova versione.
 - **Rigenerazione chiavi locali:** gli sviluppatori con chiavi RSA esistenti in `apps/services/identity/keys/` devono rigenerarle con `pnpm --filter @sidequest/identity keys:generate`.
 
 ## Prova verificabile
 
-- Patch applicata e tracciata: `patches/@nestjs__authentication@0.1.8.patch` registrata in `pnpm-workspace.yaml` (`patchedDependencies`).
+- Patch appliCATa e tracciata: `patches/@nestjs__authentication@0.1.8.patch` registrata in `pnpm-workspace.yaml` (`patchedDependencies`).
 - Script chiavi: `apps/services/identity/scripts/generate-keys.mjs` genera una coppia `ml-dsa-44` (PKCS#8 / SPKI PEM).
 - Test di integrazione in `apps/services/identity/test/auth.int-spec.ts`:
   - verifica header `{ alg: 'ML-DSA-44', kid: 'test-key' }` e dimensione del cookie `sq_access` `< 4096` byte anche nel caso peggiore (ruolo `moderator` e attributo `Secure`);

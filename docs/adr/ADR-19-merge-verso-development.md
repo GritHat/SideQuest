@@ -7,7 +7,7 @@
 Il manifesto 1.0 prevedeva lo **squash** delle PR verso `development`, con cancellazione del branch dopo il merge. Nell'uso si sono visti due limiti:
 
 - lo squash riduce una PR a un solo commit. In `development` si perde la storia dei singoli passi, utile in review, con `git bisect` e per mostrare ai docenti chi ha fatto cosa (traccia §3);
-- un branch di lavoro su un requisito, come `docs/srs-consegna-anticipata` o un `feature/*` di pacchetto, resta utile anche dopo il primo merge. Dopo uno squash, però, i suoi commit non sono più antenati di `development` e il merge successivo genera conflitti o duplicati.
+- un branch di lavoro su un requisito, come `docs/srs-consegna-anticipata` o un `feature/*` di pacchetto, resta utile anche dopo il primo merge. Dopo uno squash, però, i suoi commit non sono più antenati di `development` e il merge successivo genera conflitti o dupliCATi.
 
 ## Alternative
 
@@ -21,8 +21,8 @@ Il manifesto 1.0 prevedeva lo **squash** delle PR verso `development`, con cance
 
 1. Le PR `feature/*`, `fix/*`, `docs/*` → `development` si integrano **solo con merge commit**. Squash e rebase sono disabilitati nel repository.
 2. I branch di lavoro **non si cancellano** dopo il merge: restano attivi finché il loro requisito è aperto. La cancellazione automatica è disattivata; il proprietario lo cancella a mano quando il lavoro è chiuso.
-3. Un branch già pubblicato **non si riscrive**: niente rebase né force push. Per riallinearlo a `development` si usa `git merge origin/development`. Un ruleset blocca il force push su tutti i tipi di branch di lavoro: `feature/*`, `fix/*`, `docs/*`, `test/*`, `refactor/*`, `chore/*`, `ci/*`.
-4. Dato che i commit entrano in `development` così come sono, **ogni commit** segue Conventional Commits e lascia il codice compilabile. Prima della PR si sistemano i commit locali non ancora pubblicati.
+3. Un branch già pubbliCATo **non si riscrive**: niente rebase né force push. Per riallinearlo a `development` si usa `git merge origin/development`. Un ruleset blocca il force push su tutti i tipi di branch di lavoro: `feature/*`, `fix/*`, `docs/*`, `test/*`, `refactor/*`, `chore/*`, `ci/*`.
+4. Dato che i commit entrano in `development` così come sono, **ogni commit** segue Conventional Commits e lascia il codice compilabile. Prima della PR si sistemano i commit locali non ancora pubbliCATi.
 5. `main` è invariato: riceve solo `development`, con merge commit, ai checkpoint e quando sono raggiunti i quality goal previsti. Ogni merge su `main` ha un tag di checkpoint.
 
 ## Conseguenze

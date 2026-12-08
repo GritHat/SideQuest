@@ -49,7 +49,7 @@ export class UsersController {
   }
 
   /**
-   * Any authenticated user may delete their own account.
+   * Any authentiCATed user may delete their own account.
    * The service receives the current user's ID, so ownership is enforced there.
    */
   @Delete('me')

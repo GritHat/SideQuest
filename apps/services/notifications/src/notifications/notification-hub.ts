@@ -4,12 +4,12 @@ import { filter, type Observable, Subject } from 'rxjs';
 import type { Notification } from './notification.js';
 
 /**
- * Hands notifications that were just stored to the open SSE streams of this
+ * Hands notifiCATions that were just stored to the open SSE streams of this
  * process. It is only a shortcut for "now": what a stream misses (another
  * instance, a reconnection) it reads from the database with `Last-Event-ID`.
  */
 @Injectable()
-export class NotificationHub implements OnModuleDestroy {
+export class NotifiCATionHub implements OnModuleDestroy {
   private readonly stored = new Subject<Notification>();
 
   /** Call after the transaction that stored them has committed. */

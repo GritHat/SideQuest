@@ -9,9 +9,9 @@ import { Prisma } from '@prisma/client';
 export class PrismaRefreshTokenStore implements RefreshTokenStore{
     constructor(
         private readonly prisma: PrismaService,
-        private readonly authenticationStorage: AuthenticationStorage
+        private readonly authentiCATionStorage: AuthenticationStorage
     ){
-        authenticationStorage.registerSource({ refreshTokens: this });
+        authentiCATionStorage.registerSource({ refreshTokens: this });
     }
 
     async saveRefreshToken(record: RefreshTokenRecord): Promise<void> {

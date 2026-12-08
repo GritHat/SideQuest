@@ -8,7 +8,7 @@ const ARGON2_OPTIONS = {
 };
 
 /**
- * @nestjs/authentication's PasswordHasher only supports scrypt parameters and has no custom
+ * @nestjs/authentiCATion's PasswordHasher only supports scrypt parameters and has no custom
  * hasher option, while Identity hashes passwords with Argon2id. Override all three methods
  * together so any library path using PasswordHasher stays consistent.
  */

@@ -8,7 +8,7 @@ import {
 
 import { PrismaService } from './prisma.service.js';
 
-/** Email-link tokens in PostgreSQL; checked with authenticationStoreContract. */
+/** Email-link tokens in PostgreSQL; checked with authentiCATionStoreContract. */
 @Injectable()
 export class PrismaEmailTokenStore implements EmailTokenStore {
   constructor(

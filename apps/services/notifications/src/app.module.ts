@@ -11,11 +11,11 @@ import { ProblemDetailsFilter } from './common/problem-details.filter.js';
 import { envSchema } from './config/env.schema.js';
 import { HealthController } from './health/health.controller.js';
 import { PrismaInbox } from './inbox/prisma-inbox.js';
-import { NotificationHub } from './notifications/notification-hub.js';
-import { NotificationStreamService } from './notifications/notification-stream.service.js';
-import { NotificationsController } from './notifications/notifications.controller.js';
-import { NotificationsService } from './notifications/notifications.service.js';
-import { PrismaNotificationRepository } from './notifications/prisma-notification.repository.js';
+import { NotifiCATionHub } from './notifications/notification-hub.js';
+import { NotifiCATionStreamService } from './notifications/notification-stream.service.js';
+import { NotifiCATionsController } from './notifications/notifications.controller.js';
+import { NotifiCATionsService } from './notifications/notifications.service.js';
+import { PrismaNotifiCATionRepository } from './notifications/prisma-notification.repository.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 
 @Module({
@@ -30,17 +30,17 @@ import { PrismaModule } from './prisma/prisma.module.js';
     AuthenticationModule.forRoot({ refreshToken: false }),
     PrismaModule,
   ],
-  controllers: [HealthController, NotificationsController],
+  controllers: [HealthController, NotifiCATionsController],
   providers: [
     { provide: APP_GUARD, useClass: ThrottlerGuard },
     { provide: APP_FILTER, useClass: ProblemDetailsFilter },
     { provide: CLOCK, useClass: SystemClock },
     { provide: ID_GENERATOR, useClass: UuidV7Generator },
     PrismaInbox,
-    PrismaNotificationRepository,
-    NotificationsService,
-    NotificationHub,
-    NotificationStreamService,
+    PrismaNotifiCATionRepository,
+    NotifiCATionsService,
+    NotifiCATionHub,
+    NotifiCATionStreamService,
     JwtAuth,
   ],
 })

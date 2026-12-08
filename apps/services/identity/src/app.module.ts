@@ -37,7 +37,7 @@ import { ProblemDetailsFilter } from './common/problem-details.filter.js';
           ttl: '30d',
           absoluteTtl: '90d',
         },
-        emailVerification: {
+        emailVerifiCATion: {
           url: config.getOrThrow<string>('EMAIL_VERIFICATION_URL'),
           ttl: '24h',
         },

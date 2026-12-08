@@ -36,8 +36,8 @@ model User {
 
 /// One refresh-token family = one signed-in session.
 /// `userId` is deliberately not a foreign key: the store must accept any user id
-/// (authenticationStoreContract), and account deletion revokes every session first.
-/// `userId`/`expiresAt` are optional because a revocation may precede the first save.
+/// (authentiCATionStoreContract), and account deletion revokes every session first.
+/// `userId`/`expiresAt` are optional because a revoCATion may precede the first save.
 model Session {
   id        String         @id
   userId    String?
@@ -64,7 +64,7 @@ model RefreshToken {
   @@map("refresh_tokens")
 }
 
-/// Single-use email links (verification). `id` is the SHA-256 of the token, never the token.
+/// Single-use email links (verifiCATion). `id` is the SHA-256 of the token, never the token.
 model EmailToken {
   id          String   @id
   purpose     String

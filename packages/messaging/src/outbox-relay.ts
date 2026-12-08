@@ -25,7 +25,7 @@ export interface OutboxRelayOptions {
  * Moves events from the outbox to the broker, at least once and in order.
  * An event is marked as published only after the broker has acknowledged it;
  * if the process stops in between, the next round sends it again and the broker
- * drops the duplicate by `eventId`.
+ * drops the dupliCATe by `eventId`.
  */
 export class OutboxRelay {
   private readonly batchSize: number;

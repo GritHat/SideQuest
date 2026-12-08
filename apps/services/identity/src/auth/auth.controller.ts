@@ -97,7 +97,7 @@ export class AuthController {
       try {
         await this.authService.logout(refreshToken);
       } catch {
-        // Ignore revocation errors on logout
+        // Ignore revoCATion errors on logout
       }
     }
     res.clearCookie('sq_access', this.accessCookieOpts);

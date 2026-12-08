@@ -36,16 +36,16 @@ The API listens on `http://localhost:3000/api/identity`. In development, Swagger
 | `POST /login` | Public · 5/min | Sign in; sets `sq_access` (path `/api`) and `sq_refresh` (path `/api/identity`) |
 | `POST /refresh` | Public · 10/min | Rotate the refresh token; reusing an old one revokes the whole session |
 | `POST /logout` | Public | Revoke the session, if any, and clear both cookies |
-| `GET /me` | Authenticated | Current user's profile |
-| `PATCH /me` | Authenticated | Change your nickname (unique, 409 if taken) and your private first/last name; `null` clears a name |
-| `DELETE /me` | Authenticated | Delete your own account and revoke all its sessions |
+| `GET /me` | AuthentiCATed | Current user's profile |
+| `PATCH /me` | AuthentiCATed | Change your nickname (unique, 409 if taken) and your private first/last name; `null` clears a name |
+| `DELETE /me` | AuthentiCATed | Delete your own account and revoke all its sessions |
 | `GET /admin/users` | Admin | Search users by part of nickname or email (`q`), `role` and `status`; `limit` (≤ 50) and `offset`; returns `{ items, total }` |
 | `POST /admin/users/:id/role` | Admin | Set the role (`user`, `moderator`, `admin`); revokes the user's sessions so the new role applies at their next sign-in. 409 on yourself |
 | `POST /admin/users/:id/suspend` | Admin | Suspend: revokes every session, sign-in and tokens refused. 409 on yourself |
 | `POST /admin/users/:id/reactivate` | Admin | Make a suspended user active again |
 | `DELETE /admin/users/:id` | Admin | Delete a user and revoke all their sessions |
 | `POST /email/verify` | Public · 10/min | Verify the address with the token from the emailed link (single use) |
-| `POST /email/verification` | Authenticated · 3/min | Send the verification link again (409 if already verified) |
+| `POST /email/verification` | AuthentiCATed · 3/min | Send the verifiCATion link again (409 if already verified) |
 | `POST /password/forgot` | Public · 3/min | Request a single-use password reset link by email (always 202) |
 | `POST /password/reset` | Public · 10/min | Reset the password with the token from the emailed link (single use, revokes all sessions) |
 | `GET /health` | Public | Health check |
@@ -54,9 +54,9 @@ Outside the prefix, `GET /.well-known/jwks.json` (public, cached 5 minutes) publ
 
 > **Note on `@nestjs/authentication`:** post-quantum `ML-DSA-44`/`65`/`87` support in `JwtSigner`, `JwtVerifier`, and `JwksClient` is enabled via the workspace pnpm patch at `patches/@nestjs__authentication@0.1.8.patch`. If you previously generated RSA keys in `keys/`, re-run `pnpm keys:generate` to replace them with ML-DSA-44 keys.
 
-## Email verification
+## Email verifiCATion
 
-Registration sends a single-use verification link, valid for 24 hours, to
+Registration sends a single-use verifiCATion link, valid for 24 hours, to
 `EMAIL_VERIFICATION_URL?token=…`. That page (an SPA route; `public/verify-email.html`
 is a standalone preview) POSTs the token to `/api/identity/email/verify`.
 Without `SMTP_URL`, emails are written to the service log, so the demo needs no

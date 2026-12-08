@@ -17,9 +17,9 @@ export class VerifyEmailMail implements Mailable<EmailVerificationLink> {
   }
 }
 
-/** Delivers verification links by email and applies them to the account. */
+/** Delivers verifiCATion links by email and applies them to the account. */
 @Injectable()
-export class EmailVerificationMailer extends EmailVerificationHandler {
+export class EmailVerifiCATionMailer extends EmailVerificationHandler {
   constructor(
     private readonly usersRepository: UsersRepository,
     private readonly mailer: Mailer,

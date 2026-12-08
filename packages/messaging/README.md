@@ -7,7 +7,7 @@ Event protocol shared by the services (manifesto §3, §8): **no domain logic**,
 | `eventEnvelopeSchema`, `parseEnvelope` | The envelope of every event: `eventId` (UUIDv7), `type`, `occurredAt`, `producer`, `aggregateId`, `aggregateVersion`, `correlationId?`, `payload` |
 | `defineEvent`, `readEvent` | A versioned event type (`<service>.<aggregate>.<fact>.v<N>`) with the zod schema of its payload, and a typed, checked read of it |
 | `OutboxStore`, `OutboxRelay` | Publishes what the service wrote to its outbox table, at least once and in order; marks an event as published only after JetStream stored it |
-| `ensureStream`, `JetStreamPublisher` | One stream per producer (`quest.>` in `QUEST`); `eventId` is the message id, so JetStream drops a duplicate within 2 minutes |
+| `ensureStream`, `JetStreamPublisher` | One stream per producer (`quest.>` in `QUEST`); `eventId` is the message id, so JetStream drops a dupliCATe within 2 minutes |
 | `consumeEvents` | A durable pull consumer: ack after the handler succeeds, redelivery after `retryDelayMs` if it throws, `term` for a message that is not a valid envelope |
 | `connectNats`, `jetstream`, `jetstreamManager` | Re-exported from `@nats-io/transport-node` and `@nats-io/jetstream` |
 

@@ -54,7 +54,7 @@ describe('UserPolicy', () => {
   });
 
   describe('deleteSelf()', () => {
-    it('allows any authenticated user and denies unauthenticated callers', () => {
+    it('allows any authentiCATed user and denies unauthentiCATed callers', () => {
       expect(policy.deleteSelf(alice)).toBe(true);
       expect(policy.deleteSelf(mod)).toBe(true);
       expect(policy.deleteSelf(admin)).toBe(true);
@@ -126,13 +126,13 @@ describe('UsersController authorization wiring', () => {
     usersService.deleteUserById.mockClear();
   });
 
-  it('GET /me returns the authenticated user', async () => {
+  it('GET /me returns the authentiCATed user', async () => {
     currentActor = makeUser(ALICE_ID);
     const res = await request(app.getHttpServer()).get('/me').expect(200);
     expect(res.body).toMatchObject({ id: ALICE_ID });
   });
 
-  it('DELETE /me allows the authenticated user and denies unauthenticated requests before calling the service', async () => {
+  it('DELETE /me allows the authentiCATed user and denies unauthentiCATed requests before calling the service', async () => {
     await request(app.getHttpServer()).delete('/me').expect(401);
     expect(usersService.deleteUserById).not.toHaveBeenCalled();
 

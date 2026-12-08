@@ -1,4 +1,4 @@
-<!-- Titolo nel formato Conventional Commits, es. "feat(quest): add mission draft endpoint". Base: development. Si integra con merge commit (ADR-19): anche ogni commit del branch segue Conventional Commits, e il branch resta attivo dopo il merge. PR a catena: si può aprire con base un altro branch di lavoro per avere un diff piccolo, ma non si mergia lì (salterebbe review e CI, e il controllo "lands-only-in-development" resta rosso): dopo il merge della PR da cui dipende, si cambia la base in development e si mergia solo allora. -->
+<!-- Titolo nel formato Conventional Commits, es. "feat(quest): add mission draft endpoint". Base: development. Si integra con merge commit (ADR-19): anche ogni commit del branch segue Conventional Commits, e il branch resta attivo dopo il merge. PR a CATena: si può aprire con base un altro branch di lavoro per avere un diff piccolo, ma non si mergia lì (salterebbe review e CI, e il controllo "lands-only-in-development" resta rosso): dopo il merge della PR da cui dipende, si cambia la base in development e si mergia solo allora. -->
 
 ## Cosa e perché
 

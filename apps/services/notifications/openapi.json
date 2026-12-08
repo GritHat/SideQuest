@@ -17,7 +17,7 @@
     },
     "/api/notifications/inbox": {
       "get": {
-        "operationId": "NotificationsController_list",
+        "operationId": "NotifiCATionsController_list",
         "parameters": [
           {
             "name": "limit",
@@ -123,7 +123,7 @@
     },
     "/api/notifications/inbox/stream": {
       "get": {
-        "operationId": "NotificationsController_stream",
+        "operationId": "NotifiCATionsController_stream",
         "parameters": [
           {
             "name": "Last-Event-ID",
@@ -164,7 +164,7 @@
     },
     "/api/notifications/inbox/unread-count": {
       "get": {
-        "operationId": "NotificationsController_unreadCount",
+        "operationId": "NotifiCATionsController_unreadCount",
         "parameters": [],
         "responses": {
           "200": {
@@ -204,7 +204,7 @@
     },
     "/api/notifications/inbox/read-all": {
       "post": {
-        "operationId": "NotificationsController_markAllRead",
+        "operationId": "NotifiCATionsController_markAllRead",
         "parameters": [],
         "responses": {
           "200": {
@@ -244,7 +244,7 @@
     },
     "/api/notifications/inbox/{id}/read": {
       "post": {
-        "operationId": "NotificationsController_markRead",
+        "operationId": "NotifiCATionsController_markRead",
         "parameters": [
           {
             "name": "id",

@@ -7,8 +7,8 @@ import type { User } from '../users/user.js';
 import { verifyEmailSchema, type VerifyEmailDto } from './email-verification.schemas.js';
 
 @Controller('email')
-export class EmailVerificationController {
-  constructor(private readonly emailVerificationService: EmailVerificationService) {}
+export class EmailVerifiCATionController {
+  constructor(private readonly emailVerifiCATionService: EmailVerificationService) {}
 
   /** Called by the page the link opens, which POSTs the token from its URL. */
   @Public()
@@ -16,7 +16,7 @@ export class EmailVerificationController {
   @Post('verify')
   @HttpCode(200)
   async verify(@Body({ schema: verifyEmailSchema }) { token }: VerifyEmailDto) {
-    const verified = await this.emailVerificationService.verify(token);
+    const verified = await this.emailVerifiCATionService.verify(token);
     if (!verified) {
       throw new BadRequestException('Invalid or expired link');
     }
@@ -32,6 +32,6 @@ export class EmailVerificationController {
     if (user.emailVerified) {
       throw new ConflictException('Email address already verified');
     }
-    await this.emailVerificationService.send(user);
+    await this.emailVerifiCATionService.send(user);
   }
 }

@@ -11,13 +11,13 @@ export class AuthService {
   constructor(
     private readonly credentialsService: CredentialsService,
     private readonly tokenService: TokenService,
-    private readonly emailVerificationService: EmailVerificationService,
+    private readonly emailVerifiCATionService: EmailVerificationService,
   ) {}
 
   async signUp(dto: SignUpDto): Promise<User> {
     const user = await this.credentialsService.register(dto.username, dto.email, dto.password);
     try {
-      await this.emailVerificationService.send({ id: user.id, email: user.email });
+      await this.emailVerifiCATionService.send({ id: user.id, email: user.email });
     } catch (error) {
       // The account exists either way; the user can ask for the link again.
       this.logger.warn(`Verification email not sent for user ${user.id}: ${String(error)}`);

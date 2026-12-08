@@ -33,11 +33,11 @@ export class SseClient {
   }
 
   async waitFor(
-    predicate: (client: SseClient) => boolean,
+    prediCATe: (client: SseClient) => boolean,
     timeoutMs = 10_000,
   ): Promise<void> {
     const start = Date.now();
-    while (!predicate(this)) {
+    while (!prediCATe(this)) {
       if (Date.now() - start > timeoutMs)
         throw new Error('SSE condition not met in time');
       await new Promise((resolve) => setTimeout(resolve, 20));

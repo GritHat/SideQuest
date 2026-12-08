@@ -113,19 +113,19 @@ export function updateMission(
 
   const nextMode = patch.mode ?? mission.mode;
   const nextDifficulty = patch.difficulty ?? mission.difficulty;
-  const nextLocation =
+  const nextLoCATion =
     patch.location !== undefined ? patch.location : mission.location;
   const nextWindow = patch.availabilityWindow ?? mission.availabilityWindow;
   const nextObjectives = patch.objectives
     ? [...patch.objectives]
     : mission.objectives;
 
-  validateStructuralFields(nextLocation, nextWindow, nextObjectives);
+  validateStructuralFields(nextLoCATion, nextWindow, nextObjectives);
 
   const nextZone = resolveApproximateZone(
     mission,
     nextMode,
-    nextLocation,
+    nextLoCATion,
     patch.location !== undefined,
     zoneOffset,
   );
@@ -142,7 +142,7 @@ export function updateMission(
       patch.durationMinutes !== undefined
         ? patch.durationMinutes
         : mission.durationMinutes,
-    location: nextLocation,
+    location: nextLoCATion,
     approximateZone: nextZone,
     availabilityWindow: nextWindow,
     equipmentNotes:
@@ -281,24 +281,24 @@ function assertAuthor(mission: Mission, actorId: string, action: string): void {
 function resolveApproximateZone(
   previous: Mission,
   nextMode: Types.MissionMode,
-  nextLocation: Types.GeoPoint | null,
-  locationProvided: boolean,
+  nextLoCATion: Types.GeoPoint | null,
+  loCATionProvided: boolean,
   zoneOffset: Zone.ZoneOffsetGenerator,
 ): Types.ApproximateZone | null {
-  if (nextMode !== 'SECRET_TIMED' || nextLocation === null) {
+  if (nextMode !== 'SECRET_TIMED' || nextLoCATion === null) {
     return null;
   }
 
-  const locationChanged =
-    locationProvided && !sameLocation(previous.location, nextLocation);
+  const loCATionChanged =
+    loCATionProvided && !sameLoCATion(previous.location, nextLoCATion);
   const modeBecameSecret = previous.mode !== 'SECRET_TIMED';
 
   if (
-    locationChanged ||
+    loCATionChanged ||
     modeBecameSecret ||
     previous.approximateZone === null
   ) {
-    return computeZone(nextLocation, zoneOffset);
+    return computeZone(nextLoCATion, zoneOffset);
   }
   return previous.approximateZone;
 }
@@ -311,7 +311,7 @@ function computeZone(
   return Zone.computeApproximateZone(location, bearingRad, distanceMeters);
 }
 
-function sameLocation(
+function sameLoCATion(
   a: Types.GeoPoint | null,
   b: Types.GeoPoint | null,
 ): boolean {

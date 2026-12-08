@@ -233,7 +233,7 @@ describe('Mission domain rules (R02)', () => {
       expect(updatedPublished.xp).toBe(200);
     });
 
-    it('recomputes approximateZone when secret mission location changes', () => {
+    it('recomputes approximateZone when secret mission loCATion changes', () => {
       const draft = makeValidDraft({
         mode: 'SECRET_TIMED',
         durationMinutes: 30,

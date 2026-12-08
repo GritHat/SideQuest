@@ -12,12 +12,12 @@ describe('OutboxEvent persistence', () => {
   const ids = new UuidV7Generator();
   const id = ids.next();
   const eventId = ids.next();
-  const duplicateEventId = ids.next();
+  const dupliCATeEventId = ids.next();
 
   beforeAll(() => prisma.$connect());
   afterAll(async () => {
     await prisma.outboxEvent.deleteMany({
-      where: { eventId: { in: [eventId, duplicateEventId] } },
+      where: { eventId: { in: [eventId, dupliCATeEventId] } },
     });
     await prisma.$disconnect();
   });
@@ -45,10 +45,10 @@ describe('OutboxEvent persistence', () => {
     });
   });
 
-  it('rejects a duplicate eventId with P2002', async () => {
+  it('rejects a dupliCATe eventId with P2002', async () => {
     const data = {
       id: ids.next(),
-      eventId: duplicateEventId,
+      eventId: dupliCATeEventId,
       eventType: 'quest.created',
       aggregateId: ids.next(),
       aggregateVersion: 1,

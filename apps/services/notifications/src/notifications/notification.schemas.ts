@@ -2,19 +2,19 @@ import { z } from 'zod';
 
 import { MAX_PAGE_SIZE } from './notification.js';
 
-export const listNotificationsQuerySchema = z.object({
+export const listNotifiCATionsQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(MAX_PAGE_SIZE).default(20),
   /** `nextCursor` of the previous page. */
   cursor: z.uuid().optional(),
 });
-export type ListNotificationsQuery = z.infer<
-  typeof listNotificationsQuerySchema
+export type ListNotifiCATionsQuery = z.infer<
+  typeof listNotifiCATionsQuerySchema
 >;
 
-export const notificationIdSchema = z.uuid();
+export const notifiCATionIdSchema = z.uuid();
 
 /** What the owner sees: no recipient id (it is the caller) and no source event id. */
-export const notificationViewSchema = z.object({
+export const notifiCATionViewSchema = z.object({
   id: z.uuid(),
   type: z.string(),
   payload: z.record(z.string(), z.unknown()),
@@ -22,8 +22,8 @@ export const notificationViewSchema = z.object({
   readAt: z.iso.datetime().nullable(),
 });
 
-export const notificationPageSchema = z.object({
-  items: z.array(notificationViewSchema),
+export const notifiCATionPageSchema = z.object({
+  items: z.array(notifiCATionViewSchema),
   nextCursor: z.uuid().nullable(),
 });
 

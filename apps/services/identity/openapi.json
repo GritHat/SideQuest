@@ -389,7 +389,7 @@
     },
     "/api/identity/email/verify": {
       "post": {
-        "operationId": "EmailVerificationController_verify",
+        "operationId": "EmailVerifiCATionController_verify",
         "parameters": [],
         "requestBody": {
           "required": true,
@@ -418,13 +418,13 @@
           }
         },
         "tags": [
-          "EmailVerification"
+          "EmailVerifiCATion"
         ]
       }
     },
     "/api/identity/email/verification": {
       "post": {
-        "operationId": "EmailVerificationController_resend",
+        "operationId": "EmailVerifiCATionController_resend",
         "parameters": [],
         "responses": {
           "202": {
@@ -432,7 +432,7 @@
           }
         },
         "tags": [
-          "EmailVerification"
+          "EmailVerifiCATion"
         ]
       }
     },

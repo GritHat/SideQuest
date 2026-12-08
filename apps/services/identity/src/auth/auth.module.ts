@@ -5,9 +5,9 @@ import { Argon2PasswordHasherProvider } from './argon2-password-hasher.provider.
 import { CredentialsService } from './credentials.service.js';
 import { JwtAuth } from './jwt-auth.provider.js';
 import { AuthService } from './auth.service.js';
-import { EmailVerificationController } from '../mail/email-verification.controller.js';
+import { EmailVerifiCATionController } from '../mail/email-verification.controller.js';
 import {
-  EmailVerificationMailer,
+  EmailVerifiCATionMailer,
   VerifyEmailMail,
 } from '../mail/email-verification.mailer.js';
 import { PasswordResetController } from '../mail/email-password-reset.controller.js';
@@ -20,7 +20,7 @@ import {
   imports: [UsersModule],
   controllers: [
     AuthController,
-    EmailVerificationController,
+    EmailVerifiCATionController,
     PasswordResetController,
   ],
   providers: [
@@ -28,7 +28,7 @@ import {
     CredentialsService,
     JwtAuth,
     AuthService,
-    EmailVerificationMailer,
+    EmailVerifiCATionMailer,
     VerifyEmailMail,
     PasswordResetMailer,
     PasswordResetMail,

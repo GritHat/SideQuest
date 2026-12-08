@@ -2,8 +2,8 @@ import { NotFoundException } from '@nestjs/common';
 
 import { FakeClock } from '../common/clock.js';
 import type { Notification } from './notification.js';
-import { NotificationsService } from './notifications.service.js';
-import type { PrismaNotificationRepository } from './prisma-notification.repository.js';
+import { NotifiCATionsService } from './notifications.service.js';
+import type { PrismaNotifiCATionRepository } from './prisma-notification.repository.js';
 
 const NOW = '2026-12-06T12:00:00.000Z';
 const USER = '0193a000-0000-7000-8000-000000000001';
@@ -16,14 +16,14 @@ function setup() {
     markRead: vi.fn(),
     markAllRead: vi.fn(),
   };
-  const service = new NotificationsService(
-    repository as unknown as PrismaNotificationRepository,
+  const service = new NotifiCATionsService(
+    repository as unknown as PrismaNotifiCATionRepository,
     new FakeClock(NOW),
   );
   return { repository, service };
 }
 
-describe('NotificationsService', () => {
+describe('NotifiCATionsService', () => {
   it('lists the caller’s page and serialises dates as UTC ISO strings', async () => {
     const { repository, service } = setup();
     const item: Notification = {
@@ -68,7 +68,7 @@ describe('NotificationsService', () => {
     expect(repository.markRead).toHaveBeenCalledWith(USER, ID, new Date(NOW));
   });
 
-  it('answers 404 when the notification is missing or someone else’s', async () => {
+  it('answers 404 when the notifiCATion is missing or someone else’s', async () => {
     const { repository, service } = setup();
     repository.markRead.mockResolvedValue(false);
 

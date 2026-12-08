@@ -3,12 +3,12 @@ import { firstValueFrom, type Subscription, toArray, take } from 'rxjs';
 
 import { FakeClock } from '../common/clock.js';
 import type { Notification } from './notification.js';
-import { NotificationHub } from './notification-hub.js';
+import { NotifiCATionHub } from './notification-hub.js';
 import {
   HEARTBEAT_MS,
-  NotificationStreamService,
+  NotifiCATionStreamService,
 } from './notification-stream.service.js';
-import type { PrismaNotificationRepository } from './prisma-notification.repository.js';
+import type { PrismaNotifiCATionRepository } from './prisma-notification.repository.js';
 
 const ME = '0193a5b0-0000-7000-8000-00000000aaaa';
 const OTHER = '0193a5b0-0000-7000-8000-00000000bbbb';
@@ -27,7 +27,7 @@ const notification = (n: number, recipientId = ME): Notification => ({
   readAt: null,
 });
 
-/** The stored notifications of ME, and listAfter over them as the repository does it. */
+/** The stored notifiCATions of ME, and listAfter over them as the repository does it. */
 function fakeRepository(stored: Notification[]) {
   const listAfter = vi.fn(
     async (recipientId: string, afterId: string, limit: number) =>
@@ -36,20 +36,20 @@ function fakeRepository(stored: Notification[]) {
         .sort((a, b) => a.id.localeCompare(b.id))
         .slice(0, limit),
   );
-  return { listAfter } as unknown as PrismaNotificationRepository & {
+  return { listAfter } as unknown as PrismaNotifiCATionRepository & {
     listAfter: typeof listAfter;
   };
 }
 
 const ids = (events: MessageEvent[]) => events.map((e) => e.id);
 
-describe('NotificationStreamService', () => {
-  let hub: NotificationHub;
+describe('NotifiCATionStreamService', () => {
+  let hub: NotifiCATionHub;
   let clock: FakeClock;
   let subscription: Subscription | undefined;
 
   beforeEach(() => {
-    hub = new NotificationHub();
+    hub = new NotifiCATionHub();
     clock = new FakeClock(NOW);
   });
   afterEach(() => {
@@ -58,11 +58,11 @@ describe('NotificationStreamService', () => {
   });
 
   const service = (stored: Notification[] = []) =>
-    new NotificationStreamService(fakeRepository(stored), hub, clock);
+    new NotifiCATionStreamService(fakeRepository(stored), hub, clock);
 
   /** Subscribes and collects the events. */
   async function collect(
-    stream: ReturnType<NotificationStreamService['stream']>,
+    stream: ReturnType<NotifiCATionStreamService['stream']>,
   ) {
     const events: MessageEvent[] = [];
     let completed = false;
@@ -95,7 +95,7 @@ describe('NotificationStreamService', () => {
   it('with Last-Event-ID replays the gap in order, across pages, then goes live', async () => {
     const stored = Array.from({ length: 60 }, (_, i) => notification(i + 1));
     const repository = fakeRepository(stored);
-    const stream = new NotificationStreamService(repository, hub, clock).stream(
+    const stream = new NotifiCATionStreamService(repository, hub, clock).stream(
       ME,
       id(5),
     );
@@ -122,7 +122,7 @@ describe('NotificationStreamService', () => {
       return replay(...args);
     });
     const { events } = await collect(
-      new NotificationStreamService(repository, hub, clock).stream(ME, id(1)),
+      new NotifiCATionStreamService(repository, hub, clock).stream(ME, id(1)),
     );
 
     // 3 is both in the database and on the hub; 4 only on the hub.

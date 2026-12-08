@@ -43,11 +43,11 @@ const event = (fact = 'accepted'): EventEnvelope => ({
 
 /** Resolves when `predicate` holds, polling briefly (no fixed sleeps). */
 async function eventually(
-  predicate: () => boolean,
+  prediCATe: () => boolean,
   timeoutMs = 10_000,
 ): Promise<void> {
   const start = Date.now();
-  while (!predicate()) {
+  while (!prediCATe()) {
     if (Date.now() - start > timeoutMs) {
       throw new Error('condition not met in time');
     }

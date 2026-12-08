@@ -6,7 +6,7 @@ const personalDetail = z.string().trim().min(1).max(100).nullable();
 /**
  * PATCH /me (UC-01.5): only the fields sent change. The nickname is public and
  * unique; first and last name are private (RNF-05). Email and password have
- * their own flows, with verification, so they are not accepted here.
+ * their own flows, with verifiCATion, so they are not accepted here.
  */
 export const updateProfileSchema = z
   .object({
@@ -24,7 +24,7 @@ export type UpdateProfileDto = z.infer<typeof updateProfileSchema>;
 export const ROLES = ['user', 'moderator', 'admin'] as const;
 export const roleSchema = z.enum(ROLES);
 
-/** GET /admin/users (UC-01.7): a catalog, so limit/offset (manifesto §6). */
+/** GET /admin/users (UC-01.7): a CATalog, so limit/offset (manifesto §6). */
 export const searchUsersQuerySchema = z
   .object({
     /** Part of the nickname or of the email, case-insensitive. */

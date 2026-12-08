@@ -6,14 +6,14 @@ import { inject } from 'vitest';
 import { APP_OPTIONS, configureApp } from '../src/app.setup.js';
 import { UuidV7Generator } from '../src/common/id-generator.js';
 import { PrismaInbox } from '../src/inbox/prisma-inbox.js';
-import type { NewNotification } from '../src/notifications/notification.js';
-import { PrismaNotificationRepository } from '../src/notifications/prisma-notification.repository.js';
+import type { NewNotifiCATion } from '../src/notifications/notification.js';
+import { PrismaNotifiCATionRepository } from '../src/notifications/prisma-notification.repository.js';
 import { AUDIENCE, FakeIdentity, forgedToken, ISSUER } from './auth.js';
 
 describe('Inbox API (/api/notifications/inbox)', () => {
   let app: NestExpressApplication;
   let identity: FakeIdentity;
-  let repository: PrismaNotificationRepository;
+  let repository: PrismaNotifiCATionRepository;
   let inbox: PrismaInbox;
   const ids = new UuidV7Generator();
   const createdAt = new Date('2026-12-06T10:00:00.000Z');
@@ -35,7 +35,7 @@ describe('Inbox API (/api/notifications/inbox)', () => {
       moduleRef.createNestApplication<NestExpressApplication>(APP_OPTIONS),
     );
     await app.init();
-    repository = app.get(PrismaNotificationRepository);
+    repository = app.get(PrismaNotifiCATionRepository);
     inbox = app.get(PrismaInbox);
   });
 
@@ -50,7 +50,7 @@ describe('Inbox API (/api/notifications/inbox)', () => {
   });
 
   async function seed(recipientId: string, count: number): Promise<string[]> {
-    const items: NewNotification[] = Array.from({ length: count }, () => ({
+    const items: NewNotifiCATion[] = Array.from({ length: count }, () => ({
       id: ids.next(),
       recipientId,
       type: 'quest.attempt.finished',
@@ -68,7 +68,7 @@ describe('Inbox API (/api/notifications/inbox)', () => {
     return items.map((n) => n.id);
   }
 
-  describe('authentication', () => {
+  describe('authentiCATion', () => {
     it('keeps the health check public', async () => {
       await http().get('/api/notifications/health').expect(200);
     });
@@ -112,7 +112,7 @@ describe('Inbox API (/api/notifications/inbox)', () => {
   });
 
   describe('GET /inbox', () => {
-    it('lists only the caller’s notifications, newest first, with a cursor', async () => {
+    it('lists only the caller’s notifiCATions, newest first, with a cursor', async () => {
       const user = ids.next();
       const mine = await seed(user, 3);
       await seed(ids.next(), 2);
@@ -161,7 +161,7 @@ describe('Inbox API (/api/notifications/inbox)', () => {
   });
 
   describe('marking as read', () => {
-    it('marks one notification as read, idempotently', async () => {
+    it('marks one notifiCATion as read, idempotently', async () => {
       const user = ids.next();
       const [id] = await seed(user, 2);
 
@@ -181,7 +181,7 @@ describe('Inbox API (/api/notifications/inbox)', () => {
       expect(res.body).toEqual({ count: 1 });
     });
 
-    it('answers 404 for someone else’s notification and leaves it unread', async () => {
+    it('answers 404 for someone else’s notifiCATion and leaves it unread', async () => {
       const owner = ids.next();
       const [id] = await seed(owner, 1);
 
@@ -199,13 +199,13 @@ describe('Inbox API (/api/notifications/inbox)', () => {
         .expect(400);
     });
 
-    it('requires authentication to mark as read', async () => {
+    it('requires authentiCATion to mark as read', async () => {
       const [id] = await seed(ids.next(), 1);
       await http().post(`/api/notifications/inbox/${id}/read`).expect(401);
       await http().post('/api/notifications/inbox/read-all').expect(401);
     });
 
-    it('marks all of the caller’s notifications as read', async () => {
+    it('marks all of the caller’s notifiCATions as read', async () => {
       const user = ids.next();
       const other = ids.next();
       await seed(user, 3);
