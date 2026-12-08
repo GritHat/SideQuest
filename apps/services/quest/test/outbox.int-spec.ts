@@ -57,7 +57,9 @@ describe('OutboxEvent persistence', () => {
     };
 
     await prisma.outboxEvent.create({ data });
-    await expect(prisma.outboxEvent.create({ data })).rejects.toMatchObject({
+    await expect(
+      prisma.outboxEvent.create({ data: { ...data, id: ids.next() } }),
+    ).rejects.toMatchObject({
       code: 'P2002',
     });
   });
