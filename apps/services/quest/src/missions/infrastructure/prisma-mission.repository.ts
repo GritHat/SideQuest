@@ -142,10 +142,10 @@ export class PrismaMissionRepository implements MissionRepository {
         zone_lng: number | null;
       }[]
     >`
-      SELECT ST_Y("location") AS "location_lat",
-             ST_X("location") AS "location_lng",
-             ST_Y("approximate_center") AS "zone_lat",
-             ST_X("approximate_center") AS "zone_lng"
+      SELECT ST_Y("location"::geometry) AS "location_lat",
+             ST_X("location"::geometry) AS "location_lng",
+             ST_Y("approximate_center"::geometry) AS "zone_lat",
+             ST_X("approximate_center"::geometry) AS "zone_lng"
       FROM "missions"
       WHERE "id" = ${id}`;
 
@@ -195,10 +195,10 @@ export class PrismaMissionRepository implements MissionRepository {
       zone_lng: number | null;
     }[]>`
       SELECT "id",
-             ST_Y("location") AS "location_lat",
-             ST_X("location") AS "location_lng",
-             ST_Y("approximate_center") AS "zone_lat",
-             ST_X("approximate_center") AS "zone_lng"
+             ST_Y("location"::geometry) AS "location_lat",
+             ST_X("location"::geometry) AS "location_lng",
+             ST_Y("approximate_center"::geometry) AS "zone_lat",
+             ST_X("approximate_center"::geometry) AS "zone_lng"
       FROM "missions"
       WHERE "id" IN (${Prisma.join(ids)})
     `;
