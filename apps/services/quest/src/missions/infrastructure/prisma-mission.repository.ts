@@ -102,6 +102,30 @@ export class PrismaMissionRepository implements MissionRepository {
     await this.prisma.mission.delete({ where: { id } });
   }
 
+  async findNearby(
+    point: GeoPoint,
+    radiusMeters: number,
+    limit: number = 50,
+  ): Promise<Mission[]> {
+    const ids = await this.findNearbyMissionIds(point, radiusMeters, limit);
+    if (ids.length === 0) {
+      return [];
+    }
+
+    const rows = await this.prisma.mission.findMany({
+      where: { id: { in: ids } },
+      include: { objectives: { orderBy: { order: 'asc' } } },
+    });
+
+    const points = await this.readGeoPointsForIds(ids);
+    const rowsById = new Map(rows.map((row) => [row.id, row]));
+
+    return ids
+      .map((id) => rowsById.get(id))
+      .filter((row): row is MissionRow => row !== undefined)
+      .map((row) => toDomain(row, points.get(id)!));
+  }
+
   private async readGeoPoints(
     id: string,
   ): Promise<{ location: GeoPoint | null; approximateCenter: GeoPoint | null }> {
@@ -134,6 +158,60 @@ export class PrismaMissionRepository implements MissionRepository {
           ? null
           : { lat: row.zone_lat, lng: row.zone_lng },
     };
+  }
+
+  private async findNearbyMissionIds(
+    point: GeoPoint,
+    radiusMeters: number,
+    limit: number,
+  ): Promise<string[]> {
+    const rows = await this.prisma.$queryRaw<{ id: string }[]>`
+      SELECT "id"
+      FROM "missions"
+      WHERE ST_DWithin(
+        "location",
+        ${pointSql(point)},
+        ${radiusMeters}
+      )
+      ORDER BY ST_Distance("location", ${pointSql(point)}) ASC
+      LIMIT ${limit}
+    `;
+    return rows.map((row) => row.id);
+  }
+
+  private async readGeoPointsForIds(
+    ids: string[],
+  ): Promise<Map<string, { location: GeoPoint | null; approximateCenter: GeoPoint | null }>> {
+    const rows = await this.prisma.$queryRaw<{
+      id: string;
+      location_lat: number | null;
+      location_lng: number | null;
+      zone_lat: number | null;
+      zone_lng: number | null;
+    }[]>`
+      SELECT "id",
+             ST_Y("location") AS "location_lat",
+             ST_X("location") AS "location_lng",
+             ST_Y("approximate_center") AS "zone_lat",
+             ST_X("approximate_center") AS "zone_lng"
+      FROM "missions"
+      WHERE "id" = ANY(${ids})
+    `;
+
+    const map = new Map<string, { location: GeoPoint | null; approximateCenter: GeoPoint | null }>();
+    for (const row of rows) {
+      map.set(row.id, {
+        location:
+          row.location_lat === null || row.location_lng === null
+            ? null
+            : { lat: row.location_lat, lng: row.location_lng },
+        approximateCenter:
+          row.zone_lat === null || row.zone_lng === null
+            ? null
+            : { lat: row.zone_lat, lng: row.zone_lng },
+      });
+    }
+    return map;
   }
 }
 
