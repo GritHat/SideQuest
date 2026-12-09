@@ -102,12 +102,14 @@ export class PrismaMissionRepository implements MissionRepository {
     await this.prisma.mission.delete({ where: { id } });
   }
 
-  async findNearby(
-    point: GeoPoint,
-    radiusMeters: number,
-    limit: number = 50,
+  async findNearBy(
+    location: GeoPoint,
+    approximateZone: ApproximateZone,
   ): Promise<Mission[]> {
-    const ids = await this.findNearbyMissionIds(point, radiusMeters, limit);
+    const ids = await this.findNearbyMissionIds(
+      location,
+      approximateZone.radiusMeters,
+    );
     if (ids.length === 0) {
       return [];
     }
@@ -120,10 +122,13 @@ export class PrismaMissionRepository implements MissionRepository {
     const points = await this.readGeoPointsForIds(ids);
     const rowsById = new Map(rows.map((row) => [row.id, row]));
 
-    return ids
-      .map((id) => rowsById.get(id))
-      .filter((row): row is MissionRow => row !== undefined)
-      .map((row) => toDomain(row, points.get(id)!));
+    return ids.flatMap((id) => {
+      const row = rowsById.get(id);
+      const point = points.get(id);
+      return row !== undefined && point !== undefined
+        ? [toDomain(row, point)]
+        : [];
+    });
   }
 
   private async readGeoPoints(
@@ -163,7 +168,7 @@ export class PrismaMissionRepository implements MissionRepository {
   private async findNearbyMissionIds(
     point: GeoPoint,
     radiusMeters: number,
-    limit: number,
+    limit = 50,
   ): Promise<string[]> {
     const rows = await this.prisma.$queryRaw<{ id: string }[]>`
       SELECT "id"
@@ -195,7 +200,7 @@ export class PrismaMissionRepository implements MissionRepository {
              ST_Y("approximate_center") AS "zone_lat",
              ST_X("approximate_center") AS "zone_lng"
       FROM "missions"
-      WHERE "id" = ANY(${ids})
+      WHERE "id" IN (${Prisma.join(ids)})
     `;
 
     const map = new Map<string, { location: GeoPoint | null; approximateCenter: GeoPoint | null }>();
