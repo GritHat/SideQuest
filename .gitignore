@@ -1,9 +1,60 @@
+# Dependencies
 node_modules/
-.turbo/
+
+# Build output and caches
 dist/
+build/
 coverage/
+.nyc_output/
+.turbo/
 *.tsbuildinfo
-.DS_Store
-*.log
+
+# Generated Prisma clients
+**/generated/prisma/
+
+# Local environment files
 .env
-.env.*.local
+.env.*
+!.env.example
+!.env.template
+.idea/
+.settings/
+.project
+.classpath
+.c9/
+*.launch
+*.sublime-workspace
+
+# IDE - VSCode
+.vscode/*
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+!.vscode/extensions.json
+
+# Logs and temporary files
+logs/
+*.log
+npm-debug.log*
+pnpm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+lerna-debug.log*
+.temp/
+.tmp/
+
+# Runtime files
+pids/
+*.pid
+*.pid.lock
+*.seed
+
+# Diagnostic reports
+report.[0-9]*.[0-9]*.[0-9]*.[0-9]*.json
+
+# Identity service private keys
+apps/services/identity/keys/
+
+# OS files
+.DS_Store
+
