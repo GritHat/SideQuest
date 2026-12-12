@@ -6,6 +6,10 @@ export const envSchema = z.object({
     .default('development'),
   PORT: z.coerce.number().int().positive().default(3001),
   DATABASE_URL: z.string().url(),
+  // identity's public keys and the claims its access tokens must carry (manifesto §5).
+  JWKS_URL: z.url(),
+  JWT_ISSUER: z.string().min(1),
+  JWT_AUDIENCE: z.string().min(1),
   TRUSTED_ORIGINS: z
     .string()
     .default('http://localhost:3001,http://localhost:5173')
