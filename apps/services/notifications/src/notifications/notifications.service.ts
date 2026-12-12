@@ -1,16 +1,12 @@
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 
 import { CLOCK, type Clock } from '../common/clock.js';
-import type { Notification, NotificationPage } from './notification.js';
+import type { NotificationPage } from './notification.js';
+import {
+  type NotificationView,
+  NotificationViews,
+} from './notification-views.js';
 import { PrismaNotificationRepository } from './prisma-notification.repository.js';
-
-export interface NotificationView {
-  id: string;
-  type: string;
-  payload: Record<string, unknown>;
-  createdAt: string;
-  readAt: string | null;
-}
 
 /**
  * Use cases of a user's inbox. The caller is always the recipient: every
@@ -20,6 +16,7 @@ export interface NotificationView {
 export class NotificationsService {
   constructor(
     private readonly repository: PrismaNotificationRepository,
+    private readonly views: NotificationViews,
     @Inject(CLOCK) private readonly clock: Clock,
   ) {}
 
@@ -31,7 +28,10 @@ export class NotificationsService {
       userId,
       { limit: query.limit, before: query.cursor },
     );
-    return { items: page.items.map(toView), nextCursor: page.nextCursor };
+    return {
+      items: await this.views.render(page.items),
+      nextCursor: page.nextCursor,
+    };
   }
 
   async unreadCount(userId: string): Promise<{ count: number }> {
@@ -50,14 +50,4 @@ export class NotificationsService {
       count: await this.repository.markAllRead(userId, this.clock.now()),
     };
   }
-}
-
-export function toView(n: Notification): NotificationView {
-  return {
-    id: n.id,
-    type: n.type,
-    payload: n.payload,
-    createdAt: n.createdAt.toISOString(),
-    readAt: n.readAt?.toISOString() ?? null,
-  };
 }

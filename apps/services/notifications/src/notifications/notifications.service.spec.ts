@@ -4,7 +4,14 @@ import { FakeClock } from '../common/clock.js';
 import type { Notification } from './notification.js';
 import { NotificationsService } from './notifications.service.js';
 import type { PrismaNotificationRepository } from './prisma-notification.repository.js';
+import { NotificationViews } from './notification-views.js';
+import type { PrismaUserProfileRepository } from '../user-profiles/prisma-user-profile.repository.js';
 
+/** Views with a profile store that knows nobody: every mentioned user is null. */
+const views = new NotificationViews({
+  nicknames: async (ids: readonly string[]) =>
+    new Map(ids.map((userId) => [userId, null])),
+} as unknown as PrismaUserProfileRepository);
 const NOW = '2026-12-06T12:00:00.000Z';
 const USER = '0193a000-0000-7000-8000-000000000001';
 const ID = '0193a000-0000-7000-8000-0000000000aa';
@@ -18,6 +25,7 @@ function setup() {
   };
   const service = new NotificationsService(
     repository as unknown as PrismaNotificationRepository,
+    views,
     new FakeClock(NOW),
   );
   return { repository, service };
@@ -46,6 +54,7 @@ describe('NotificationsService', () => {
             id: ID,
             type: 'quest.attempt.finished',
             payload: { xp: 50 },
+            users: {},
             createdAt: '2026-12-06T10:00:00.000Z',
             readAt: null,
           },
