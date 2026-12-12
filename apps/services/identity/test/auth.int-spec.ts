@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { AuthenticationEvents, JwksClient, JwtVerifier } from '@nestjs/authentication';
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import { InMemoryMailTransport, MailTransport, type MailMessage } from '@nestjs/mail';
+import { InMemoryMailTransport, MailError, MailTransport, type MailMessage } from '@nestjs/mail';
 import { Test } from '@nestjs/testing';
 import { ThrottlerStorage } from '@nestjs/throttler';
 import { filter, firstValueFrom } from 'rxjs';
@@ -39,16 +39,24 @@ let app: NestExpressApplication;
  * tests wait for this signal instead of sleeping. Call it BEFORE the request that sends the mail.
  */
 class AwaitableMailbox extends InMemoryMailTransport {
-  readonly #waiters: Array<() => void> = [];
+  readonly #waiters: Array<{
+    matches: (message: MailMessage) => boolean;
+    resolve: () => void;
+  }> = [];
   override async send(message: MailMessage) {
     try {
       return await super.send(message);
     } finally {
-      for (const resolve of this.#waiters.splice(0)) resolve();
+      for (let i = this.#waiters.length - 1; i >= 0; i--) {
+        if (this.#waiters[i].matches(message)) {
+          const [waiter] = this.#waiters.splice(i, 1);
+          waiter.resolve();
+        }
+      }
     }
   }
-  nextSend(): Promise<void> {
-    return new Promise((resolve) => this.#waiters.push(resolve));
+  nextSend(matches: (message: MailMessage) => boolean = () => true): Promise<void> {
+    return new Promise((resolve) => this.#waiters.push({ matches, resolve }));
   }
 }
 const mailbox = new AwaitableMailbox();
@@ -497,12 +505,18 @@ describe('password reset', () => {
     );
   }
 
+  const isResetMailFor = (email: string) => {
+    const target = email.toLowerCase();
+    return (message: MailMessage) =>
+      message.template === 'password-reset' && message.envelope.to.some((address) => address.toLowerCase() === target);
+  };
+
   /** Asks for a link and returns its token, waiting for the mail instead of sleeping. */
   async function requestResetToken(email: string) {
-    const sent = mailbox.nextSend();
+    const sent = mailbox.nextSend(isResetMailFor(email));
     await forgot({ email }).expect(202);
     await sent;
-    return mailbox.assertSent({ to: email }).link(/reset-password/).searchParams.get('token') ?? '';
+    return mailbox.assertSent({ to: email, template: 'password-reset' }).link(/reset-password/).searchParams.get('token') ?? '';
   }
 
   beforeEach(() => mailbox.clear());
@@ -512,12 +526,12 @@ describe('password reset', () => {
       const { account } = await registerAndLogin();
       mailbox.clear();
 
-      const sent = mailbox.nextSend();
+      const sent = mailbox.nextSend(isResetMailFor(account.email));
       const res = await forgot({ email: account.email.toUpperCase() }).expect(202);
       expect(res.text).toBe('');
       await sent;
 
-      const link = mailbox.assertSent({ to: account.email }).link(/reset-password/);
+      const link = mailbox.assertSent({ to: account.email, template: 'password-reset' }).link(/reset-password/);
       expect(`${link.origin}${link.pathname}`).toBe('http://localhost:5173/reset-password');
       expect(link.searchParams.get('token')).toMatch(/^[A-Za-z0-9_-]{43}$/);
     });
@@ -548,8 +562,9 @@ describe('password reset', () => {
       const { account } = await registerAndLogin();
       mailbox.clear();
 
-      mailbox.failNext(new Error('SMTP down'));
-      const failed = mailbox.nextSend();
+      // Permanent failure so Mailer does not schedule background retries that leak into later tests.
+      mailbox.failNext(new MailError('SMTP down', { permanent: true }));
+      const failed = mailbox.nextSend(isResetMailFor(account.email));
       await forgot({ email: account.email }).expect(202);
       await failed;
       mailbox.assertNotSent({ to: account.email });
