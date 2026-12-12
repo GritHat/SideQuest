@@ -160,3 +160,62 @@ jobs:
       - name: Integration tests (NATS JetStream via Testcontainers)
         working-directory: packages/messaging
         run: pnpm test:integration
+
+  quest:
+    name: quest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: apps/services/quest
+    services:
+      postgres:
+        image: postgis/postgis:17-3.5-alpine
+        env:
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: quest_schema_check
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U ci -d quest_schema_check"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Enable Corepack
+        run: corepack enable
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '>=24.7.0 <25'
+          cache: pnpm
+
+      - name: Install (also generates the Prisma client)
+        run: pnpm install --frozen-lockfile
+
+      # Typecheck, lint and unit tests of every package already run in the identity job.
+
+      - name: OpenAPI contract is up to date
+        run: |
+          pnpm openapi:generate
+          if ! git diff --exit-code -- openapi.json; then
+            echo "::error file=apps/services/quest/openapi.json::openapi.json is stale: run 'pnpm openapi:generate' and commit it."
+            exit 1
+          fi
+
+      - name: Migrations match the Prisma schema
+        env:
+          DATABASE_URL: postgresql://ci:ci@localhost:5432/quest_schema_check
+        run: |
+          pnpm exec prisma migrate deploy
+          if ! pnpm exec prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code; then
+            echo "::error file=apps/services/quest/prisma/schema.prisma::The schema changed without a migration: run 'pnpm exec prisma migrate dev --name <change>' and commit it."
+            exit 1
+          fi
+
+      - name: Integration tests (PostGIS via Testcontainers)
+        run: pnpm test:integration
