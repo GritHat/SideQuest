@@ -1,0 +1,306 @@
+import { FakeClock } from '../../common/clock.js';
+import { FakeIdGenerator } from '../../common/id-generator.js';
+import {
+  createDraftMission,
+  publishMission,
+  withdrawMission,
+} from '../../missions/domain/mission.lifecycle.js';
+import {
+  AttemptAlreadyExistsError,
+  AttemptExpiredError,
+  AttemptNotFoundError,
+  ForbiddenAttemptActionError,
+  InvalidAttemptTransitionError,
+  MissionUnavailableError,
+} from '../domain/attempt.errors.js';
+import {
+  idempotencyKeySchema,
+  MAX_IDEMPOTENCY_KEY_LENGTH,
+} from '../schemas/attempt.schemas.js';
+import {
+  InMemoryAcceptIdempotencyStore,
+  InMemoryAttemptMissionReader,
+  InMemoryAttemptRepository,
+} from '../test/in-memory-attempt.repository.js';
+import { AttemptsService } from './attempts.service.js';
+
+const AUTHOR_ID = 'author-1';
+const EXPLORER_1 = 'explorer-1';
+const EXPLORER_2 = 'explorer-2';
+const BOLOGNA = { lat: 44.4949, lng: 11.3426 };
+const FIXED_OFFSET = () => ({ bearingRad: Math.PI / 3, distanceMeters: 120 });
+
+function createFixture() {
+  const attempts = new InMemoryAttemptRepository();
+  const missions = new InMemoryAttemptMissionReader();
+  const idempotency = new InMemoryAcceptIdempotencyStore();
+  const clock = new FakeClock('2026-12-07T10:00:00.000Z');
+  const ids = new FakeIdGenerator([
+    'attempt-1',
+    'attempt-2',
+    'attempt-3',
+    'attempt-4',
+  ]);
+  const service = new AttemptsService(
+    attempts,
+    missions,
+    idempotency,
+    clock,
+    ids,
+  );
+
+  const createdAt = new Date('2026-12-07T09:00:00.000Z');
+  const secretMission = publishMission(
+    createDraftMission(
+      {
+        id: 'mission-secret-1',
+        authorId: AUTHOR_ID,
+        title: 'Hidden Courtyard',
+        presentation: 'Find the courtyard before the timer expires.',
+        category: 'MYSTERY',
+        difficulty: 'HARD',
+        mode: 'SECRET_TIMED',
+        durationMinutes: 10,
+        location: BOLOGNA,
+        objectives: [
+          {
+            id: 'obj-1',
+            order: 1,
+            title: 'SECRET_OBJECTIVE_1',
+            description: 'Enter via Via Zamboni 33',
+            kind: 'SELF_REPORTED',
+            evidenceFormat: null,
+          },
+        ],
+      },
+      createdAt,
+      FIXED_OFFSET,
+    ),
+    AUTHOR_ID,
+    createdAt,
+    FIXED_OFFSET,
+  );
+  missions.seed(secretMission);
+
+  return { attempts, missions, clock, service, secretMission };
+}
+
+describe('AttemptsService (R04, UC-04.1 – UC-04.3, RNF-07)', () => {
+  it('accepts a published secret mission and reveals objectives, exact location and countdown', async () => {
+    const { service } = createFixture();
+
+    const view = await service.acceptMission({
+      missionId: 'mission-secret-1',
+      explorerId: EXPLORER_1,
+      idempotencyKey: 'key-1',
+    });
+
+    expect(view.attemptId).toBe('attempt-1');
+    expect(view.status).toBe('IN_PROGRESS');
+    expect(view.acceptedAt).toBe('2026-12-07T10:00:00.000Z');
+    expect(view.deadline).toBe('2026-12-07T10:10:00.000Z');
+    expect(view.serverNow).toBe('2026-12-07T10:00:00.000Z');
+    expect(view.remainingMs).toBe(10 * 60_000);
+    expect(view.mission.location).toEqual(BOLOGNA);
+    expect(view.mission.objectives).toEqual([
+      expect.objectContaining({
+        id: 'obj-1',
+        title: 'SECRET_OBJECTIVE_1',
+        progressStatus: 'PENDING',
+        completedAt: null,
+      }),
+    ]);
+  });
+
+  it('UC-04.1 ext. 6c (RNF-07): retry with same Idempotency-Key returns the same attempt without restarting the timer', async () => {
+    const { attempts, clock, service } = createFixture();
+
+    const first = await service.acceptMission({
+      missionId: 'mission-secret-1',
+      explorerId: EXPLORER_1,
+      idempotencyKey: 'retry-key-1',
+    });
+
+    clock.advanceBy(15_000);
+    const retry = await service.acceptMission({
+      missionId: 'mission-secret-1',
+      explorerId: EXPLORER_1,
+      idempotencyKey: 'retry-key-1',
+    });
+
+    expect(attempts.count()).toBe(1);
+    expect(retry.attemptId).toBe(first.attemptId);
+    expect(retry.deadline).toBe(first.deadline);
+    expect(retry.serverNow).toBe('2026-12-07T10:00:15.000Z');
+    expect(retry.remainingMs).toBe(10 * 60_000 - 15_000);
+  });
+
+  it('UC-04.1 ext. 6a (A-02): second accept with a different key (or no key) throws AttemptAlreadyExistsError keeping original deadline', async () => {
+    const { attempts, clock, service } = createFixture();
+
+    const first = await service.acceptMission({
+      missionId: 'mission-secret-1',
+      explorerId: EXPLORER_1,
+      idempotencyKey: 'key-a',
+    });
+
+    clock.advanceBy(30_000);
+    await expect(
+      service.acceptMission({
+        missionId: 'mission-secret-1',
+        explorerId: EXPLORER_1,
+        idempotencyKey: 'key-b',
+      }),
+    ).rejects.toThrow(AttemptAlreadyExistsError);
+
+    try {
+      await service.acceptMission({
+        missionId: 'mission-secret-1',
+        explorerId: EXPLORER_1,
+      });
+    } catch (error) {
+      expect(error).toBeInstanceOf(AttemptAlreadyExistsError);
+      const err = error as AttemptAlreadyExistsError;
+      expect(err.attemptId).toBe(first.attemptId);
+      expect(err.acceptedAt).toEqual(new Date(first.acceptedAt));
+    }
+    expect(attempts.count()).toBe(1);
+  });
+
+  it('UC-04.1 ext. 6b (RD-03): rejects missing, non-PUBLISHED or own missions without creating an attempt', async () => {
+    const { attempts, missions, clock, service, secretMission } =
+      createFixture();
+
+    await expect(
+      service.acceptMission({ missionId: 'missing', explorerId: EXPLORER_1 }),
+    ).rejects.toThrow(MissionUnavailableError);
+
+    await expect(
+      service.acceptMission({
+        missionId: secretMission.id,
+        explorerId: AUTHOR_ID,
+      }),
+    ).rejects.toThrow(MissionUnavailableError);
+
+    const withdrawn = withdrawMission(secretMission, AUTHOR_ID, clock.now());
+    missions.seed(withdrawn);
+    await expect(
+      service.acceptMission({
+        missionId: withdrawn.id,
+        explorerId: EXPLORER_1,
+      }),
+    ).rejects.toThrow(MissionUnavailableError);
+
+    expect(attempts.count()).toBe(0);
+  });
+
+  it('UC-04.1 ext. 7a & 7b (UC-04.2, A-06, RNF-06): getAttempt updates remainingMs and persists EXPIRED at deadline', async () => {
+    const { attempts, clock, service } = createFixture();
+
+    const accepted = await service.acceptMission({
+      missionId: 'mission-secret-1',
+      explorerId: EXPLORER_1,
+    });
+
+    // ext. 7a: reading mid-attempt recalculates remainingMs from server clock
+    clock.advanceBy(4 * 60_000);
+    const mid = await service.getAttempt(accepted.attemptId, EXPLORER_1);
+    expect(mid.status).toBe('IN_PROGRESS');
+    expect(mid.remainingMs).toBe(6 * 60_000);
+
+    // ext. 7b: reading at exact deadline transitions and persists EXPIRED (A-03, A-06)
+    clock.advanceBy(6 * 60_000);
+    const expiredView = await service.getAttempt(
+      accepted.attemptId,
+      EXPLORER_1,
+    );
+    expect(expiredView.status).toBe('EXPIRED');
+    expect(expiredView.remainingMs).toBe(0);
+    expect(expiredView.finishedAt).toBe(accepted.deadline);
+
+    const stored = await attempts.findById(accepted.attemptId);
+    expect(stored?.status).toBe('EXPIRED');
+  });
+
+  it('enforces explorer ownership on getAttempt and abandon (RNF-02)', async () => {
+    const { service } = createFixture();
+
+    const accepted = await service.acceptMission({
+      missionId: 'mission-secret-1',
+      explorerId: EXPLORER_1,
+    });
+
+    await expect(
+      service.getAttempt(accepted.attemptId, EXPLORER_2),
+    ).rejects.toThrow(ForbiddenAttemptActionError);
+    await expect(
+      service.abandon(accepted.attemptId, EXPLORER_2),
+    ).rejects.toThrow(ForbiddenAttemptActionError);
+    await expect(service.getAttempt('missing', EXPLORER_1)).rejects.toThrow(
+      AttemptNotFoundError,
+    );
+  });
+
+  it('UC-05.4 (A-05, A-06): abandons an active attempt definitively, and persists EXPIRED if already overdue', async () => {
+    const { attempts, clock, service } = createFixture();
+
+    const a1 = await service.acceptMission({
+      missionId: 'mission-secret-1',
+      explorerId: EXPLORER_1,
+    });
+    const a2 = await service.acceptMission({
+      missionId: 'mission-secret-1',
+      explorerId: EXPLORER_2,
+    });
+
+    clock.advanceBy(60_000);
+    const abandoned = await service.abandon(a1.attemptId, EXPLORER_1);
+    expect(abandoned.status).toBe('ABANDONED');
+    expect(abandoned.remainingMs).toBe(0);
+    await expect(service.abandon(a1.attemptId, EXPLORER_1)).rejects.toThrow(
+      InvalidAttemptTransitionError,
+    );
+
+    // Advance to exact deadline of a2: abandon must persist EXPIRED and throw AttemptExpiredError
+    clock.advanceBy(9 * 60_000);
+    await expect(service.abandon(a2.attemptId, EXPLORER_2)).rejects.toThrow(
+      AttemptExpiredError,
+    );
+    expect((await attempts.findById(a2.attemptId))?.status).toBe('EXPIRED');
+  });
+
+  it('UC-04.3 (A-06): expireOverdueAttempts sweeps only overdue IN_PROGRESS attempts', async () => {
+    const { attempts, clock, service } = createFixture();
+
+    const a1 = await service.acceptMission({
+      missionId: 'mission-secret-1',
+      explorerId: EXPLORER_1,
+    });
+    clock.advanceBy(5 * 60_000);
+    const a2 = await service.acceptMission({
+      missionId: 'mission-secret-1',
+      explorerId: EXPLORER_2,
+    });
+
+    // At T+10m: a1 is at deadline (EXPIRED), a2 still has 5m left (IN_PROGRESS)
+    clock.advanceBy(5 * 60_000);
+    const sweep = await service.expireOverdueAttempts();
+    expect(sweep.expiredAttemptIds).toEqual([a1.attemptId]);
+    expect((await attempts.findById(a1.attemptId))?.status).toBe('EXPIRED');
+    expect((await attempts.findById(a2.attemptId))?.status).toBe('IN_PROGRESS');
+
+    // Second sweep at same instant is a no-op
+    expect((await service.expireOverdueAttempts()).expiredAttemptIds).toEqual(
+      [],
+    );
+  });
+
+  it('validates Idempotency-Key bounds', () => {
+    expect(idempotencyKeySchema.safeParse('   ').success).toBe(false);
+    expect(
+      idempotencyKeySchema.safeParse('k'.repeat(MAX_IDEMPOTENCY_KEY_LENGTH + 1))
+        .success,
+    ).toBe(false);
+    expect(idempotencyKeySchema.safeParse('valid-key-123').success).toBe(true);
+  });
+});

@@ -23,7 +23,7 @@ export default async function setup(project: TestProject) {
     databaseUrl = container.getConnectionUri();
   }
 
-  execFileSync('npx', ['prisma', 'migrate', 'deploy'], {
+  execFileSync('pnpm', ['exec', 'prisma', 'migrate', 'deploy'], {
     env: { ...process.env, DATABASE_URL: databaseUrl },
     stdio: 'inherit',
   });

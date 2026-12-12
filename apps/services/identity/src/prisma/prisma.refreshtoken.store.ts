@@ -1,7 +1,7 @@
 import { Injectable } from "@nestjs/common";
 import { PrismaService } from "./prisma.service.js";
 import { AuthenticationStorage, RefreshTokenRecord, RefreshTokenStore } from "@nestjs/authentication";
-import { Prisma } from ".prisma/client/default.js";
+import { Prisma } from '@prisma/client';
 
 
 @Injectable()

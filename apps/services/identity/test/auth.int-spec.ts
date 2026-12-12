@@ -2,7 +2,7 @@ import { createPublicKey, generateKeyPairSync, randomUUID, verify } from 'node:c
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { AuthenticationEvents } from '@nestjs/authentication';
+import { AuthenticationEvents, JwksClient, JwtVerifier } from '@nestjs/authentication';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { InMemoryMailTransport, MailTransport, type MailMessage } from '@nestjs/mail';
 import { Test } from '@nestjs/testing';
@@ -13,7 +13,7 @@ import { inject } from 'vitest';
 
 // Environment first: ConfigModule validates it when AppModule is imported.
 const keyDir = mkdtempSync(join(tmpdir(), 'identity-keys-'));
-const { privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
+const { privateKey } = generateKeyPairSync('ml-dsa-44');
 writeFileSync(join(keyDir, 'private.pem'), privateKey.export({ type: 'pkcs8', format: 'pem' }));
 Object.assign(process.env, {
   NODE_ENV: 'test',
@@ -133,14 +133,23 @@ describe('login, session cookies and access token', () => {
     expect(login.body).toEqual({ ok: true });
   });
 
-  it('issues an RS256 token with kid, iss, aud, sub and roles, and no personal data', async () => {
-    const { id, login } = await registerAndLogin();
-    const [header, payload] = cookies(login).sq_access.value.split('.').slice(0, 2)
+  it('issues an ML-DSA-44 token with kid, iss, aud, sub and roles, no personal data, within the 4 KiB cookie limit', async () => {
+    const { account, id, login } = await registerAndLogin();
+    const accessCookie = cookies(login).sq_access;
+    const [header, payload] = accessCookie.value.split('.').slice(0, 2)
       .map((part) => JSON.parse(Buffer.from(part, 'base64url').toString()));
-    expect(header).toMatchObject({ alg: 'RS256', kid: 'test-key' });
+    expect(header).toMatchObject({ alg: 'ML-DSA-44', kid: 'test-key' });
     expect(payload).toMatchObject({ sub: id, iss: 'sidequest-identity', aud: 'sidequest-api', roles: ['user'] });
     expect(payload.exp - payload.iat).toBe(600);
     expect(JSON.stringify(payload)).not.toMatch(/@|email|username/);
+
+    // Check the 4 KiB RFC 6265 cookie limit against the worst-case production Set-Cookie
+    // (longest role name `moderator` plus the `Secure` attribute emitted in NODE_ENV=production).
+    await app.get(PrismaService).user.update({ where: { id }, data: { role: 'MODERATOR' } });
+    const modLogin = await http().post('/api/identity/login').send({ email: account.email, password: account.password }).expect(200);
+    const modAccessCookie = cookies(modLogin).sq_access;
+    const prodSetCookie = `sq_access=${modAccessCookie.value}; ${modAccessCookie.attrs}; Secure`;
+    expect(Buffer.byteLength(prodSetCookie)).toBeLessThan(4096);
   });
 
   it('GET /me with the access cookie returns the profile; without it 401', async () => {
@@ -192,16 +201,25 @@ describe('refresh and logout', () => {
 });
 
 describe('authorization', () => {
-  it('a plain user cannot delete another user (403, nothing deleted); an admin can (204)', async () => {
+  it('a plain user cannot delete another user or use the admin route on themselves (403); a moderator cannot (403); an admin can (204)', async () => {
     const victim = await registerAndLogin();
     const user = await registerAndLogin();
     await http().delete(`/api/identity/admin/users/${victim.id}`).set('Cookie', cookieHeader(user.login, 'sq_access')).expect(403);
+    await http().delete(`/api/identity/admin/users/${user.id}`).set('Cookie', cookieHeader(user.login, 'sq_access')).expect(403);
     expect(await app.get(PrismaService).user.findUnique({ where: { id: victim.id } })).not.toBeNull();
+    expect(await app.get(PrismaService).user.findUnique({ where: { id: user.id } })).not.toBeNull();
+
+    const mod = newAccount();
+    const createdMod = await http().post('/api/identity/register').send(mod).expect(201);
+    await app.get(PrismaService).user.update({ where: { id: createdMod.body.id }, data: { role: 'MODERATOR' } });
+    const modLogin = await http().post('/api/identity/login').send({ email: mod.email, password: PASSWORD }).expect(200);
+    await http().delete(`/api/identity/admin/users/${victim.id}`).set('Cookie', cookieHeader(modLogin, 'sq_access')).expect(403);
 
     const admin = newAccount();
     const created = await http().post('/api/identity/register').send(admin).expect(201);
     await app.get(PrismaService).user.update({ where: { id: created.body.id }, data: { role: 'ADMIN' } });
     const adminLogin = await http().post('/api/identity/login').send({ email: admin.email, password: PASSWORD }).expect(200);
+    await http().delete('/api/identity/admin/users/not-a-uuid').set('Cookie', cookieHeader(adminLogin, 'sq_access')).expect(400);
     await http().delete(`/api/identity/admin/users/${victim.id}`).set('Cookie', cookieHeader(adminLogin, 'sq_access')).expect(204);
     expect(await app.get(PrismaService).user.findUnique({ where: { id: victim.id } })).toBeNull();
   });
@@ -209,6 +227,130 @@ describe('authorization', () => {
   it('without a session, protected routes answer 401', async () => {
     await http().delete(`/api/identity/admin/users/${randomUUID()}`).expect(401);
     await http().delete('/api/identity/me').expect(401);
+  });
+});
+
+describe('profile (PATCH /me, UC-01.5)', () => {
+  const patchMe = (login: request.Response) =>
+    http().patch('/api/identity/me').set('Cookie', cookieHeader(login, 'sq_access'));
+
+  it('changes nickname and personal details, and GET /me shows them', async () => {
+    const { login } = await registerAndLogin();
+    const username = `renamed_${randomUUID().slice(0, 8)}`;
+    const res = await patchMe(login).send({ username, firstName: ' Ada ', lastName: 'Lovelace' }).expect(200);
+    expect(res.body).toMatchObject({ username, firstName: 'Ada', lastName: 'Lovelace' });
+    expect(res.body).not.toHaveProperty('passwordHash');
+
+    await patchMe(login).send({ lastName: null }).expect(200);
+    const me = await http().get('/api/identity/me').set('Cookie', cookieHeader(login, 'sq_access')).expect(200);
+    expect(me.body).toMatchObject({ username, firstName: 'Ada', lastName: null });
+  });
+
+  it('answers 409 for a nickname someone else has, and changes nothing', async () => {
+    const taken = await registerAndLogin();
+    const { account, login } = await registerAndLogin();
+    await patchMe(login).send({ username: taken.account.username, firstName: 'X' }).expect(409);
+    const me = await http().get('/api/identity/me').set('Cookie', cookieHeader(login, 'sq_access')).expect(200);
+    expect(me.body).toMatchObject({ username: account.username, firstName: null });
+  });
+
+  it('answers 400 for an empty body, or for fields that have their own flow (email, role)', async () => {
+    const { login } = await registerAndLogin();
+    await patchMe(login).send({}).expect(400);
+    await patchMe(login).send({ email: 'other@sidequest.test' }).expect(400);
+    await patchMe(login).send({ role: 'ADMIN' }).expect(400);
+  });
+
+  it('answers 401 without a session', async () => {
+    await http().patch('/api/identity/me').send({ firstName: 'Ada' }).expect(401);
+  });
+});
+
+describe('user management (UC-01.7)', () => {
+  async function adminLogin() {
+    const admin = newAccount();
+    const created = await http().post('/api/identity/register').send(admin).expect(201);
+    await app.get(PrismaService).user.update({ where: { id: created.body.id }, data: { role: 'ADMIN' } });
+    const login = await http().post('/api/identity/login').send({ email: admin.email, password: PASSWORD }).expect(200);
+    return { id: created.body.id as string, login, as: (res: request.Response = login) => cookieHeader(res, 'sq_access') };
+  }
+  const decode = (token: string) => JSON.parse(Buffer.from(token.split('.')[1], 'base64url').toString());
+
+  it('searches by part of the nickname or email, filters by role/status, and pages', async () => {
+    const admin = await adminLogin();
+    const tag = randomUUID().slice(0, 8);
+    const accounts = ['a', 'b', 'c'].map((n) => ({ username: `srch${tag}${n}`, email: `srch${tag}${n}@sidequest.test`, password: PASSWORD }));
+    for (const account of accounts) await http().post('/api/identity/register').send(account).expect(201);
+
+    const all = await http().get(`/api/identity/admin/users?q=SRCH${tag}`).set('Cookie', admin.as()).expect(200);
+    expect(all.body.total).toBe(3);
+    expect(all.body.items.map((u: { username: string }) => u.username).sort()).toEqual(accounts.map((a) => a.username));
+    expect(all.body.items[0]).not.toHaveProperty('passwordHash');
+
+    const page = await http().get(`/api/identity/admin/users?q=${tag}&limit=2&offset=2`).set('Cookie', admin.as()).expect(200);
+    expect(page.body).toMatchObject({ total: 3 });
+    expect(page.body.items).toHaveLength(1);
+
+    const byEmail = await http().get(`/api/identity/admin/users?q=${tag}b@sidequest`).set('Cookie', admin.as()).expect(200);
+    expect(byEmail.body.items.map((u: { username: string }) => u.username)).toEqual([accounts[1].username]);
+
+    const admins = await http().get(`/api/identity/admin/users?q=${tag}&role=admin`).set('Cookie', admin.as()).expect(200);
+    expect(admins.body.total).toBe(0);
+    await http().get('/api/identity/admin/users?limit=51').set('Cookie', admin.as()).expect(400);
+  });
+
+  it('changes a role: old sessions are revoked, the next sign-in carries the new role', async () => {
+    const admin = await adminLogin();
+    const { account, id, login } = await registerAndLogin();
+
+    const res = await http().post(`/api/identity/admin/users/${id}/role`).set('Cookie', admin.as()).send({ role: 'moderator' }).expect(200);
+    expect(res.body.roles).toEqual(['moderator']);
+
+    await http().post('/api/identity/refresh').set('Cookie', cookieHeader(login, 'sq_refresh')).expect(401);
+    const again = await http().post('/api/identity/login').send({ email: account.email, password: PASSWORD }).expect(200);
+    expect(decode(cookies(again).sq_access.value).roles).toEqual(['moderator']);
+
+    await http().post(`/api/identity/admin/users/${id}/role`).set('Cookie', admin.as()).send({ role: 'root' }).expect(400);
+    await http().post(`/api/identity/admin/users/${admin.id}/role`).set('Cookie', admin.as()).send({ role: 'user' }).expect(409);
+    await http().post(`/api/identity/admin/users/${randomUUID()}/role`).set('Cookie', admin.as()).send({ role: 'user' }).expect(404);
+  });
+
+  it('suspends a user (no token, no sign-in, no refresh) and reactivates them', async () => {
+    const admin = await adminLogin();
+    const { account, id, login } = await registerAndLogin();
+
+    const suspended = await http().post(`/api/identity/admin/users/${id}/suspend`).set('Cookie', admin.as()).expect(200);
+    expect(suspended.body.status).toBe('SUSPENDED');
+    await http().get('/api/identity/me').set('Cookie', cookieHeader(login, 'sq_access')).expect(401);
+    await http().post('/api/identity/refresh').set('Cookie', cookieHeader(login, 'sq_refresh')).expect(401);
+    await http().post('/api/identity/login').send({ email: account.email, password: PASSWORD }).expect(401);
+
+    const filtered = await http().get(`/api/identity/admin/users?q=${account.username}&status=SUSPENDED`).set('Cookie', admin.as()).expect(200);
+    expect(filtered.body.total).toBe(1);
+
+    await http().post(`/api/identity/admin/users/${id}/reactivate`).set('Cookie', admin.as()).expect(200);
+    await http().post('/api/identity/login').send({ email: account.email, password: PASSWORD }).expect(200);
+
+    await http().post(`/api/identity/admin/users/${admin.id}/suspend`).set('Cookie', admin.as()).expect(409);
+  });
+
+  it('is for admins only: a user or a moderator gets 403, no session gets 401', async () => {
+    const target = await registerAndLogin();
+    const user = await registerAndLogin();
+    const mod = newAccount();
+    const created = await http().post('/api/identity/register').send(mod).expect(201);
+    await app.get(PrismaService).user.update({ where: { id: created.body.id }, data: { role: 'MODERATOR' } });
+    const modLogin = await http().post('/api/identity/login').send({ email: mod.email, password: PASSWORD }).expect(200);
+
+    for (const login of [user.login, modLogin]) {
+      const cookie = cookieHeader(login, 'sq_access');
+      await http().get('/api/identity/admin/users').set('Cookie', cookie).expect(403);
+      await http().post(`/api/identity/admin/users/${target.id}/role`).set('Cookie', cookie).send({ role: 'admin' }).expect(403);
+      await http().post(`/api/identity/admin/users/${target.id}/suspend`).set('Cookie', cookie).expect(403);
+      await http().post(`/api/identity/admin/users/${target.id}/reactivate`).set('Cookie', cookie).expect(403);
+    }
+    await http().get('/api/identity/admin/users').expect(401);
+    await http().post(`/api/identity/admin/users/${target.id}/suspend`).expect(401);
   });
 });
 
@@ -246,8 +388,9 @@ describe('JWKS', () => {
     expect(res.headers['cache-control']).toBe('public, max-age=300');
     expect(res.body.keys).toHaveLength(1);
     const [key] = res.body.keys;
-    expect(key).toMatchObject({ kty: 'RSA', kid: 'test-key', use: 'sig', alg: 'RS256' });
-    for (const privatePart of ['d', 'p', 'q', 'dp', 'dq', 'qi']) {
+    expect(key).toMatchObject({ kty: 'AKP', kid: 'test-key', use: 'sig', alg: 'ML-DSA-44' });
+    expect(typeof key.pub).toBe('string');
+    for (const privatePart of ['priv', 'd', 'p', 'q', 'dp', 'dq', 'qi']) {
       expect(key).not.toHaveProperty(privatePart);
     }
     await http().get('/api/identity/.well-known/jwks.json').expect(404);
@@ -262,10 +405,33 @@ describe('JWKS', () => {
 
     const publicKey = createPublicKey({ key: jwk, format: 'jwk' });
     const signed = Buffer.from(`${header}.${payload}`);
-    expect(verify('RSA-SHA256', signed, publicKey, Buffer.from(signature, 'base64url'))).toBe(true);
+    expect(verify(null, signed, publicKey, Buffer.from(signature, 'base64url'))).toBe(true);
     // A tampered payload must not verify.
     const forged = Buffer.from(`${header}.${Buffer.from('{"sub":"admin","roles":["admin"]}').toString('base64url')}`);
-    expect(verify('RSA-SHA256', forged, publicKey, Buffer.from(signature, 'base64url'))).toBe(false);
+    expect(verify(null, forged, publicKey, Buffer.from(signature, 'base64url'))).toBe(false);
+  });
+
+  it('verifies an ML-DSA-44 access token via @nestjs/authentication JwksClient and JwtVerifier', async () => {
+    const { id, login } = await registerAndLogin();
+    const token = cookies(login).sq_access.value;
+    const jwksBody = (await http().get('/.well-known/jwks.json').expect(200)).body;
+
+    const jwks = new JwksClient('http://localhost/.well-known/jwks.json', {
+      fetch: async () => new Response(JSON.stringify(jwksBody), { status: 200 }),
+    });
+    const verifier = new JwtVerifier({
+      jwks,
+      algorithms: ['ML-DSA-44'],
+      issuer: 'sidequest-identity',
+      audience: 'sidequest-api',
+    });
+
+    const claims = await verifier.verify(token);
+    expect(claims).toMatchObject({ sub: id, iss: 'sidequest-identity', aud: 'sidequest-api', roles: ['user'] });
+
+    const [header, , signature] = token.split('.');
+    const forged = `${header}.${Buffer.from('{"sub":"admin","roles":["admin"]}').toString('base64url')}.${signature}`;
+    await expect(verifier.verify(forged)).rejects.toThrow();
   });
 });
 
@@ -274,7 +440,7 @@ describe('email verification', () => {
     mailbox.assertSent({ to: email }).link(/verify-email/).searchParams.get('token') ?? '';
 
   it('registration sends a single-use link that verifies the address', async () => {
-    const { account, login } = await registerAndLogin();
+    const { account } = await registerAndLogin();
     const sent = mailbox.assertSent({ to: account.email });
     expect(sent.subject).toMatch(/SideQuest/);
     expect(sent.link(/verify-email/).origin).toBe('http://localhost:5173');
@@ -290,7 +456,6 @@ describe('email verification', () => {
     const relogin = await http().post('/api/identity/login').send({ email: account.email, password: PASSWORD }).expect(200);
     const me = await http().get('/api/identity/me').set('Cookie', cookieHeader(relogin, 'sq_access')).expect(200);
     expect(me.body.emailVerified).toBe(true);
-    void login;
   });
 
   it('rejects unknown tokens (400 problem+json) and malformed bodies (400)', async () => {
