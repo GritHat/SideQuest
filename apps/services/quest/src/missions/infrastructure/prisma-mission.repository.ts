@@ -82,7 +82,9 @@ export class PrismaMissionRepository implements MissionRepository {
         WHERE "id" = ${mission.id}`;
 
       // The domain owns the objective list as a whole: replace it instead of diffing.
-      await tx.missionObjective.deleteMany({ where: { missionId: mission.id } });
+      await tx.missionObjective.deleteMany({
+        where: { missionId: mission.id },
+      });
       if (mission.objectives.length > 0) {
         await tx.missionObjective.createMany({
           data: mission.objectives.map((objective) => ({
@@ -103,9 +105,10 @@ export class PrismaMissionRepository implements MissionRepository {
     await this.prisma.mission.delete({ where: { id } });
   }
 
-  private async readGeoPoints(
-    id: string,
-  ): Promise<{ location: GeoPoint | null; approximateCenter: GeoPoint | null }> {
+  private async readGeoPoints(id: string): Promise<{
+    location: GeoPoint | null;
+    approximateCenter: GeoPoint | null;
+  }> {
     const rows = await this.prisma.$queryRaw<
       {
         location_lat: number | null;
