@@ -164,6 +164,9 @@ importers:
       '@sidequest/contracts':
         specifier: workspace:*
         version: link:../../../packages/contracts
+      '@sidequest/messaging':
+        specifier: workspace:*
+        version: link:../../../packages/messaging
       dotenv:
         specifier: ^18.0.10
         version: 18.0.10

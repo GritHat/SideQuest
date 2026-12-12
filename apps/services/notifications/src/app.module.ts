@@ -9,6 +9,8 @@ import { CLOCK, SystemClock } from './common/clock.js';
 import { ID_GENERATOR, UuidV7Generator } from './common/id-generator.js';
 import { ProblemDetailsFilter } from './common/problem-details.filter.js';
 import { envSchema } from './config/env.schema.js';
+import { EventConsumerService } from './events/event-consumer.service.js';
+import { EventNotificationHandler } from './events/event-notification.handler.js';
 import { HealthController } from './health/health.controller.js';
 import { PrismaInbox } from './inbox/prisma-inbox.js';
 import { NotificationHub } from './notifications/notification-hub.js';
@@ -41,6 +43,8 @@ import { PrismaModule } from './prisma/prisma.module.js';
     NotificationsService,
     NotificationHub,
     NotificationStreamService,
+    EventNotificationHandler,
+    EventConsumerService,
     JwtAuth,
   ],
 })
