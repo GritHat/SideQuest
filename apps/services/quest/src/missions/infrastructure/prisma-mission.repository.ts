@@ -103,35 +103,6 @@ export class PrismaMissionRepository implements MissionRepository {
     await this.prisma.mission.delete({ where: { id } });
   }
 
-  async findNearBy(
-    location: GeoPoint,
-    approximateZone: ApproximateZone,
-  ): Promise<Mission[]> {
-    const ids = await this.findNearbyMissionIds(
-      location,
-      approximateZone.radiusMeters,
-    );
-    if (ids.length === 0) {
-      return [];
-    }
-
-    const rows = await this.prisma.mission.findMany({
-      where: { id: { in: ids } },
-      include: { objectives: { orderBy: { order: 'asc' } } },
-    });
-
-    const points = await this.readGeoPointsForIds(ids);
-    const rowsById = new Map(rows.map((row) => [row.id, row]));
-
-    return ids.flatMap((id) => {
-      const row = rowsById.get(id);
-      const point = points.get(id);
-      return row !== undefined && point !== undefined
-        ? [toDomain(row, point)]
-        : [];
-    });
-  }
-
   private async readGeoPoints(
     id: string,
   ): Promise<{ location: GeoPoint | null; approximateCenter: GeoPoint | null }> {
@@ -164,60 +135,6 @@ export class PrismaMissionRepository implements MissionRepository {
           ? null
           : { lat: row.zone_lat, lng: row.zone_lng },
     };
-  }
-
-  private async findNearbyMissionIds(
-    point: GeoPoint,
-    radiusMeters: number,
-    limit = 50,
-  ): Promise<string[]> {
-    const rows = await this.prisma.$queryRaw<{ id: string }[]>`
-      SELECT "id"
-      FROM "missions"
-      WHERE ST_DWithin(
-        "location",
-        ${pointSql(point)},
-        ${radiusMeters}
-      )
-      ORDER BY ST_Distance("location", ${pointSql(point)}) ASC
-      LIMIT ${limit}
-    `;
-    return rows.map((row) => row.id);
-  }
-
-  private async readGeoPointsForIds(
-    ids: string[],
-  ): Promise<Map<string, { location: GeoPoint | null; approximateCenter: GeoPoint | null }>> {
-    const rows = await this.prisma.$queryRaw<{
-      id: string;
-      location_lat: number | null;
-      location_lng: number | null;
-      zone_lat: number | null;
-      zone_lng: number | null;
-    }[]>`
-      SELECT "id",
-             ST_Y("location"::geometry) AS "location_lat",
-             ST_X("location"::geometry) AS "location_lng",
-             ST_Y("approximate_center"::geometry) AS "zone_lat",
-             ST_X("approximate_center"::geometry) AS "zone_lng"
-      FROM "missions"
-      WHERE "id" IN (${Prisma.join(ids)})
-    `;
-
-    const map = new Map<string, { location: GeoPoint | null; approximateCenter: GeoPoint | null }>();
-    for (const row of rows) {
-      map.set(row.id, {
-        location:
-          row.location_lat === null || row.location_lng === null
-            ? null
-            : { lat: row.location_lat, lng: row.location_lng },
-        approximateCenter:
-          row.zone_lat === null || row.zone_lng === null
-            ? null
-            : { lat: row.zone_lat, lng: row.zone_lng },
-      });
-    }
-    return map;
   }
 }
 
