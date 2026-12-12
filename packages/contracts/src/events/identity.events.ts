@@ -1,4 +1,4 @@
-import { defineEvent } from '@sidequest/messaging';
+import { defineEvent } from '@sidequest/messaging/envelope';
 import { z } from 'zod';
 
 const nicknameSchema = z.string().trim().min(3).max(64);

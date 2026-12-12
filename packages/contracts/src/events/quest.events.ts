@@ -1,7 +1,26 @@
-import { defineEvent } from '@sidequest/messaging';
+import { defineEvent } from '@sidequest/messaging/envelope';
 import { z } from 'zod';
 
+/**
+ * Keep in sync with `apps/services/quest/src/missions/schemas/mission.schemas.ts`
+ * (`MAX_TITLE_LENGTH`, `MAX_CATEGORY_LENGTH`, `MAX_INVALIDATION_REASON_LENGTH`).
+ */
+export const MAX_MISSION_TITLE_LENGTH = 120;
+export const MAX_MISSION_CATEGORY_LENGTH = 60;
+export const MAX_INVALIDATION_REASON_LENGTH = 500;
+export const MAX_EVIDENCE_FEEDBACK_LENGTH = 500;
+
 const isoTimestampSchema = z.iso.datetime({ offset: true });
+const missionTitleSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(MAX_MISSION_TITLE_LENGTH);
+const missionCategorySchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(MAX_MISSION_CATEGORY_LENGTH);
 const missionDifficultySchema = z.enum(['EASY', 'MEDIUM', 'HARD']);
 const missionModeSchema = z.enum(['ORDINARY', 'SECRET_TIMED']);
 const attemptOutcomeSchema = z.enum(['SUCCEEDED', 'ABANDONED', 'EXPIRED']);
@@ -16,8 +35,8 @@ export const questMissionPublishedPayloadSchema = z
   .object({
     missionId: z.uuid(),
     authorId: z.uuid(),
-    title: z.string().trim().min(1).max(120),
-    category: z.string().trim().min(1).max(60),
+    title: missionTitleSchema,
+    category: missionCategorySchema,
     difficulty: missionDifficultySchema,
     mode: missionModeSchema,
     xp: z.number().int().positive(),
@@ -53,6 +72,7 @@ export const questAttemptAcceptedPayloadSchema = z
   .object({
     attemptId: z.uuid(),
     missionId: z.uuid(),
+    missionTitle: missionTitleSchema,
     explorerId: z.uuid(),
     authorId: z.uuid(),
     acceptedAt: isoTimestampSchema,
@@ -72,9 +92,11 @@ export const questAttemptFinishedPayloadSchema = z
   .object({
     attemptId: z.uuid(),
     missionId: z.uuid(),
+    missionTitle: missionTitleSchema,
     explorerId: z.uuid(),
+    authorId: z.uuid(),
     outcome: attemptOutcomeSchema,
-    category: z.string().trim().min(1).max(60),
+    category: missionCategorySchema,
     mode: missionModeSchema,
     xp: z.number().int().min(0),
     durationMs: z.number().int().min(0),
@@ -103,7 +125,7 @@ export const questAttemptInvalidatedPayloadSchema = z
     missionId: z.uuid(),
     explorerId: z.uuid(),
     revokedXp: z.number().int().min(0),
-    reason: z.string().trim().min(1).max(500),
+    reason: z.string().trim().min(1).max(MAX_INVALIDATION_REASON_LENGTH),
     invalidatedAt: isoTimestampSchema,
   })
   .strict();
@@ -121,11 +143,12 @@ export const questEvidenceReviewedPayloadSchema = z
     evidenceId: z.uuid(),
     attemptId: z.uuid(),
     missionId: z.uuid(),
+    missionTitle: missionTitleSchema,
     objectiveId: z.uuid(),
     explorerId: z.uuid(),
     reviewerId: z.uuid(),
     decision: evidenceDecisionSchema,
-    feedback: z.string().trim().max(500).nullable(),
+    feedback: z.string().trim().max(MAX_EVIDENCE_FEEDBACK_LENGTH).nullable(),
     reviewedAt: isoTimestampSchema,
   })
   .strict();
