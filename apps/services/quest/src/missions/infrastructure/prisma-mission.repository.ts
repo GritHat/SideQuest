@@ -1,11 +1,10 @@
-import { Global, Injectable } from '@nestjs/common';
+import {Injectable } from '@nestjs/common';
 
 import { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import type { MissionRepository } from '../application/mission.repository.js';
 import type { Mission } from '../domain/mission.js';
 import type { ApproximateZone, GeoPoint } from '../domain/mission.types.js';
-import { CLOCK } from '../../common/clock.js';
 
 type MissionRow = Prisma.MissionModel & {
   objectives: Prisma.MissionObjectiveModel[];
