@@ -60,6 +60,16 @@ An abandonment does not notify the explorer, who abandoned the attempt themselve
 that breaks its contract is logged and dropped: retrying it cannot fix it. Without `NATS_URL`
 nothing is consumed, and the events wait in the stream.
 
+### Nicknames (`user_profiles`)
+
+A second durable consumer, `notifications-user-profiles`, reads `identity.user.*` from the
+`IDENTITY` stream into the local `user_profiles` table (manifesto §3). Each notification view
+has `users`: the nickname of every user id in its payload (`explorerId`, `authorId`). The value
+is `null` for a deleted account (RD-12, shown as "utente eliminato") or for a user not known yet.
+Nicknames are read when the notification is shown, so renames and deletions also apply to old
+notifications. Every update is an upsert guarded by the event's `aggregateVersion`, with
+separate versions for the nickname and the status: late or repeated events change nothing.
+
 ## Quality checks
 
 ```bash

@@ -14,11 +14,14 @@ import { EventNotificationHandler } from './events/event-notification.handler.js
 import { HealthController } from './health/health.controller.js';
 import { PrismaInbox } from './inbox/prisma-inbox.js';
 import { NotificationHub } from './notifications/notification-hub.js';
+import { NotificationViews } from './notifications/notification-views.js';
 import { NotificationStreamService } from './notifications/notification-stream.service.js';
 import { NotificationsController } from './notifications/notifications.controller.js';
 import { NotificationsService } from './notifications/notifications.service.js';
 import { PrismaNotificationRepository } from './notifications/prisma-notification.repository.js';
 import { PrismaModule } from './prisma/prisma.module.js';
+import { PrismaUserProfileRepository } from './user-profiles/prisma-user-profile.repository.js';
+import { UserProfileProjection } from './user-profiles/user-profile.projection.js';
 
 @Module({
   imports: [
@@ -43,6 +46,9 @@ import { PrismaModule } from './prisma/prisma.module.js';
     NotificationsService,
     NotificationHub,
     NotificationStreamService,
+    NotificationViews,
+    PrismaUserProfileRepository,
+    UserProfileProjection,
     EventNotificationHandler,
     EventConsumerService,
     JwtAuth,
