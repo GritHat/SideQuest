@@ -42,6 +42,24 @@ The API listens on `http://localhost:3002/api/notifications`. In development, Sw
 
 **Real time.** `GET /inbox/stream` keeps a `text/event-stream` open. Each stored notification arrives as a `notification` event whose `id` is the notification id and whose `data` is the notification as in `GET /inbox`; a `ping` event every 25 seconds keeps proxies from closing it. When the browser reconnects it sends `Last-Event-ID`, and the notifications stored after it are sent first, so nothing is lost while the connection was down. A new `EventSource` sends no header, so when the SPA opens the stream again itself it passes the last id it saw as `?lastEventId=`. The stream ends when the access token expires (at most 10 minutes): the SPA refreshes the session and opens it again, so a suspended account stops receiving within the token lifetime.
 
+## Events consumed
+
+With `NATS_URL` set, the durable consumer `notifications` reads the JetStream stream `QUEST`
+and turns events into notifications (UC-06.2). The inbox row and the notifications are written
+in one transaction, so a redelivered event changes nothing. Open SSE streams receive the new
+notifications after the commit.
+
+| Event | Recipient | Notification `type` |
+| --- | --- | --- |
+| `quest.attempt.accepted.v1` | the mission's author | `attempt.accepted` |
+| `quest.attempt.finished.v1` (`SUCCEEDED` / `EXPIRED`) | the explorer | `attempt.succeeded` / `attempt.expired` |
+| `quest.attempt.invalidated.v1` | the explorer | `attempt.invalidated` |
+| `quest.evidence.reviewed.v1` | the explorer | `evidence.reviewed` |
+
+An abandonment does not notify the explorer, who abandoned the attempt themselves. A payload
+that breaks its contract is logged and dropped: retrying it cannot fix it. Without `NATS_URL`
+nothing is consumed, and the events wait in the stream.
+
 ## Quality checks
 
 ```bash
