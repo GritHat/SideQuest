@@ -6,6 +6,9 @@ import { inject } from 'vitest';
 Object.assign(process.env, {
   NODE_ENV: 'test',
   DATABASE_URL: inject('databaseUrl'),
+  JWKS_URL: 'http://localhost:3000/.well-known/jwks.json',
+  JWT_ISSUER: 'sidequest-identity',
+  JWT_AUDIENCE: 'sidequest-api',
 });
 
 const { AppModule } = await import('../src/app.module.js');
