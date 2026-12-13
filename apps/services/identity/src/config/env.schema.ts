@@ -30,6 +30,12 @@ export const envSchema = z.object({
     z.string().url().optional(),
   ),
   MAIL_FROM: z.string().min(1).default('SideQuest <no-reply@sidequest.local>'),
+  // JetStream for identity.user.* events. Without it the events wait in the outbox table.
+  NATS_URL: z.preprocess(
+    (v) => (v === '' ? undefined : v),
+    z.string().url().optional(),
+  ),
+  OUTBOX_RELAY_INTERVAL_MS: z.coerce.number().int().positive().default(1000),
   TRUST_PROXY: z
     .string()
     .default('false')

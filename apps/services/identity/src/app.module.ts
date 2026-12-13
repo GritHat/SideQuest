@@ -8,6 +8,7 @@ import { AuthorizationModule } from '@nestjs/authorization';
 import { FileTemplateEngine, LogMailTransport, MailModule, SmtpTransport } from '@nestjs/mail';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { AuthModule } from './auth/auth.module.js';
+import { EventsModule } from './events/events.module.js';
 import { JwksModule } from './auth/jwks.module.js';
 import { UsersModule } from './users/users.module.js';
 import { PrismaRefreshTokenStore } from './prisma/prisma.refreshtoken.store.js';
@@ -65,6 +66,7 @@ import { ProblemDetailsFilter } from './common/problem-details.filter.js';
     UsersModule,
     AuthModule,
     JwksModule,
+    EventsModule,
     ConfigModule.forRoot({
       isGlobal: true,
       validate: (config) => envSchema.parse(config),
