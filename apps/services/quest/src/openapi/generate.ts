@@ -19,7 +19,7 @@ const { buildOpenApiDocument } = await import('./openapi.js');
 const app = await NestFactory.create<NestExpressApplication>(AppModule, {
   ...APP_OPTIONS,
   preview: true,
-  logger: false,
+  logger: ['error'],
 });
 app.setGlobalPrefix(API_PREFIX);
 writeFileSync(
