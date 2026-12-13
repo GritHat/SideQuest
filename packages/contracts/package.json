@@ -14,16 +14,20 @@
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
     "lint": "oxlint --type-aware src/",
-    "format": "prettier --write \"src/**/*.ts\""
+    "format": "prettier --write \"src/**/*.ts\"",
+    "test": "vitest run"
   },
   "dependencies": {
+    "@sidequest/messaging": "workspace:*",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "@sidequest/tooling": "workspace:*",
+    "@types/node": "^24.0.0",
     "oxlint": "^1.58.0",
     "oxlint-tsgolint": "^7.0.2001",
     "prettier": "^3.4.2",
-    "typescript": "^6.0.2"
+    "typescript": "^6.0.2",
+    "vitest": "^4.1.2"
   }
 }
