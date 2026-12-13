@@ -42,6 +42,24 @@ The API listens on `http://localhost:3001/api/quests`. In development, Swagger U
 
 **Authentication.** The service only verifies tokens: it checks identity's ML-DSA-44 access tokens locally against `JWKS_URL` (JWK `AKP`), and requires the `iss`/`aud` values in `JWT_ISSUER`/`JWT_AUDIENCE`. The keys are cached and fetched again when a token has an unknown `kid`. The token comes from the `sq_access` cookie or from an `Authorization: Bearer` header. Every route requires authentication by default unless marked `@Public()`. Identity must be running (or reachable at `JWKS_URL`) for authenticated calls.
 
+## Events
+
+Every published change is written to the `outbox` table in the same transaction as the
+change (manifesto §3), and the relay publishes it to the JetStream stream `QUEST`
+(subjects `quest.>`). Payloads are parsed with the `@sidequest/contracts` schemas before the
+row is written: secret objectives, the presentation and the exact location never leave the
+service, and a payload that breaks its contract rolls the whole save back.
+
+| Event | When | `aggregateVersion` |
+| --- | --- | --- |
+| `quest.mission.published.v1` | The author publishes a mission | `missions.version` after the save |
+| `quest.mission.withdrawn.v1` | The author withdraws it (RD-08) | `missions.version` after the save |
+
+`missions.version` grows by one at every save. The `quest.attempt.*` events come with the
+attempts' persistence. `NATS_URL` turns the relay on (`OUTBOX_RELAY_INTERVAL_MS`, default
+1000). Without it the events wait in the outbox, and the service starts even when NATS is
+down: it keeps retrying in the background.
+
 ## Quality checks
 
 ```bash

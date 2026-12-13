@@ -30,6 +30,7 @@ import {
   type MissionPublicView,
   type UpdateMissionInputDto,
 } from '../schemas/mission.schemas.js';
+import { missionPublished, missionWithdrawn } from './mission-events.js';
 import {
   MISSION_REPOSITORY,
   type MissionRepository,
@@ -126,7 +127,7 @@ export class MissionsService {
       this.clock.now(),
       this.zoneOffset,
     );
-    await this.repository.save(published);
+    await this.repository.save(published, [missionPublished(published)]);
     return toMissionAuthorView(published);
   }
 
@@ -136,7 +137,7 @@ export class MissionsService {
   ): Promise<MissionAuthorView> {
     const current = await this.requireMission(missionId);
     const withdrawn = withdrawMission(current, actorId, this.clock.now());
-    await this.repository.save(withdrawn);
+    await this.repository.save(withdrawn, [missionWithdrawn(withdrawn)]);
     return toMissionAuthorView(withdrawn);
   }
 
@@ -152,6 +153,8 @@ export class MissionsService {
       reason,
       this.clock.now(),
     );
+    // RD-09 notifies through quest.attempt.invalidated.v1, one per attempt of
+    // the mission: it needs the attempts, so it lands with their persistence.
     await this.repository.save(invalidated);
     return toMissionAuthorView(invalidated);
   }
