@@ -66,6 +66,13 @@
                             "type": "object",
                             "additionalProperties": {}
                           },
+                          "users": {
+                            "type": "object",
+                            "additionalProperties": {
+                              "nullable": true,
+                              "type": "string"
+                            }
+                          },
                           "createdAt": {
                             "type": "string",
                             "format": "date-time",
@@ -82,6 +89,7 @@
                           "id",
                           "type",
                           "payload",
+                          "users",
                           "createdAt",
                           "readAt"
                         ],

@@ -8,6 +8,7 @@ import { UuidV7Generator } from '../src/common/id-generator.js';
 import { PrismaInbox } from '../src/inbox/prisma-inbox.js';
 import type { NewNotification } from '../src/notifications/notification.js';
 import { PrismaNotificationRepository } from '../src/notifications/prisma-notification.repository.js';
+import { PrismaUserProfileRepository } from '../src/user-profiles/prisma-user-profile.repository.js';
 import { AUDIENCE, FakeIdentity, forgedToken, ISSUER } from './auth.js';
 
 describe('Inbox API (/api/notifications/inbox)', () => {
@@ -112,6 +113,41 @@ describe('Inbox API (/api/notifications/inbox)', () => {
   });
 
   describe('GET /inbox', () => {
+    it('names the users a notification mentions, from the user_profiles projection', async () => {
+      const user = ids.next();
+      const explorer = ids.next();
+      const deleted = ids.next();
+      const profiles = app.get(PrismaUserProfileRepository);
+      await profiles.setUsername(explorer, 'esploratrice', 0, createdAt);
+      await profiles.setUsername(deleted, 'andato_via', 0, createdAt);
+      await profiles.setStatus(deleted, 'DISABLED', 1, createdAt);
+      await inbox.processOnce(
+        { eventId: ids.next(), type: 'test.seed.v1' },
+        createdAt,
+        async (tx) => {
+          await repository.add(tx, [
+            {
+              id: ids.next(),
+              recipientId: user,
+              type: 'attempt.accepted',
+              payload: { explorerId: explorer, authorId: deleted },
+              sourceEventId: ids.next(),
+              createdAt,
+            },
+          ]);
+        },
+      );
+
+      const res = await http()
+        .get('/api/notifications/inbox')
+        .set(bearer(user))
+        .expect(200);
+      expect(res.body.items[0].users).toEqual({
+        [explorer]: 'esploratrice',
+        [deleted]: null,
+      });
+    });
+
     it('lists only the caller’s notifications, newest first, with a cursor', async () => {
       const user = ids.next();
       const mine = await seed(user, 3);
@@ -129,6 +165,7 @@ describe('Inbox API (/api/notifications/inbox)', () => {
         id: mine[2],
         type: 'quest.attempt.finished',
         payload: { missionTitle: 'Maschio Angioino', xp: 50 },
+        users: {},
         createdAt: createdAt.toISOString(),
         readAt: null,
       });

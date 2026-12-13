@@ -9,7 +9,14 @@ import {
   NotificationStreamService,
 } from './notification-stream.service.js';
 import type { PrismaNotificationRepository } from './prisma-notification.repository.js';
+import { NotificationViews } from './notification-views.js';
+import type { PrismaUserProfileRepository } from '../user-profiles/prisma-user-profile.repository.js';
 
+/** Views with a profile store that knows nobody: every mentioned user is null. */
+const views = new NotificationViews({
+  nicknames: async (ids: readonly string[]) =>
+    new Map(ids.map((userId) => [userId, null])),
+} as unknown as PrismaUserProfileRepository);
 const ME = '0193a5b0-0000-7000-8000-00000000aaaa';
 const OTHER = '0193a5b0-0000-7000-8000-00000000bbbb';
 const NOW = new Date('2026-12-07T10:00:00.000Z');
@@ -58,7 +65,7 @@ describe('NotificationStreamService', () => {
   });
 
   const service = (stored: Notification[] = []) =>
-    new NotificationStreamService(fakeRepository(stored), hub, clock);
+    new NotificationStreamService(fakeRepository(stored), hub, views, clock);
 
   /** Subscribes and collects the events. */
   async function collect(
@@ -95,10 +102,12 @@ describe('NotificationStreamService', () => {
   it('with Last-Event-ID replays the gap in order, across pages, then goes live', async () => {
     const stored = Array.from({ length: 60 }, (_, i) => notification(i + 1));
     const repository = fakeRepository(stored);
-    const stream = new NotificationStreamService(repository, hub, clock).stream(
-      ME,
-      id(5),
-    );
+    const stream = new NotificationStreamService(
+      repository,
+      hub,
+      views,
+      clock,
+    ).stream(ME, id(5));
     const { events } = await collect(stream);
     await vi.waitFor(() => expect(events).toHaveLength(55));
 
@@ -122,7 +131,10 @@ describe('NotificationStreamService', () => {
       return replay(...args);
     });
     const { events } = await collect(
-      new NotificationStreamService(repository, hub, clock).stream(ME, id(1)),
+      new NotificationStreamService(repository, hub, views, clock).stream(
+        ME,
+        id(1),
+      ),
     );
 
     // 3 is both in the database and on the hub; 4 only on the hub.

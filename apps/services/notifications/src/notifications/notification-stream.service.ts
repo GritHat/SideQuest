@@ -4,7 +4,7 @@ import { Observable } from 'rxjs';
 import { CLOCK, type Clock } from '../common/clock.js';
 import { MAX_PAGE_SIZE, type Notification } from './notification.js';
 import { NotificationHub } from './notification-hub.js';
-import { toView } from './notifications.service.js';
+import { NotificationViews } from './notification-views.js';
 import { PrismaNotificationRepository } from './prisma-notification.repository.js';
 
 /** A comment-like event that keeps proxies from closing an idle stream. */
@@ -20,6 +20,7 @@ export class NotificationStreamService {
   constructor(
     private readonly repository: PrismaNotificationRepository,
     private readonly hub: NotificationHub,
+    private readonly views: NotificationViews,
     @Inject(CLOCK) private readonly clock: Clock,
   ) {}
 
@@ -38,12 +39,18 @@ export class NotificationStreamService {
       let lastSent = lastEventId;
       let replaying = true;
       const pending: Notification[] = [];
+      // Views are built asynchronously (nicknames): one chain keeps them in order.
+      let rendering = Promise.resolve();
 
       // UUIDv7 ids grow with time: anything at or before the last sent id was already delivered.
       const send = (n: Notification) => {
         if (lastSent !== undefined && n.id <= lastSent) return;
         lastSent = n.id;
-        subscriber.next({ id: n.id, type: 'notification', data: toView(n) });
+        rendering = rendering.then(async () => {
+          const [view] = await this.views.render([n]);
+          subscriber.next({ id: n.id, type: 'notification', data: view });
+        });
+        rendering.catch((error: unknown) => subscriber.error(error));
       };
 
       // Listen before reading the gap, so nothing stored in between is lost.
