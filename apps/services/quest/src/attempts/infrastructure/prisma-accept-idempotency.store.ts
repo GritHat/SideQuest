@@ -23,19 +23,4 @@ export class PrismaAcceptIdempotencyStore implements AcceptIdempotencyStore {
     });
     return row?.attemptId ?? null;
   }
-
-  async save(scope: AcceptIdempotencyScope, attemptId: string): Promise<void> {
-    // ON CONFLICT DO NOTHING: safe under concurrent retries and preserves the first attemptId.
-    await this.prisma.acceptIdempotencyKey.createMany({
-      data: [
-        {
-          explorerId: scope.explorerId,
-          missionId: scope.missionId,
-          key: scope.key,
-          attemptId,
-        },
-      ],
-      skipDuplicates: true,
-    });
-  }
 }

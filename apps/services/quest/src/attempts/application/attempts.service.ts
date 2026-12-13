@@ -20,8 +20,10 @@ import {
   toMissionParticipantView,
   type MissionParticipantView,
 } from '../schemas/attempt.schemas.js';
+import { attemptAccepted, attemptFinished } from './attempt-events.js';
 import {
   ACCEPT_IDEMPOTENCY_STORE,
+  type AcceptIdempotencyScope,
   ATTEMPT_MISSION_READER,
   ATTEMPT_REPOSITORY,
   type AcceptIdempotencyStore,
@@ -57,25 +59,103 @@ export class AttemptsService {
     command: AcceptMissionCommand,
   ): Promise<MissionParticipantView> {
     const now = this.clock.now();
-    const key =
+    const scope: AcceptIdempotencyScope | undefined =
       command.idempotencyKey !== undefined
-        ? idempotencyKeySchema.parse(command.idempotencyKey)
+        ? {
+            explorerId: command.explorerId,
+            missionId: command.missionId,
+            key: idempotencyKeySchema.parse(command.idempotencyKey),
+          }
         : undefined;
 
-    if (key !== undefined) {
-      const existingId = await this.idempotency.findAttemptId({
-        explorerId: command.explorerId,
-        missionId: command.missionId,
-        key,
-      });
-      if (existingId !== null) {
-        const existing = await this.requireAttempt(existingId);
-        const reconciled = await this.reconcileAndSave(existing, now);
-        const mission = await this.requireMission(reconciled.missionId);
-        return toMissionParticipantView(reconciled, mission, now);
+    if (scope !== undefined) {
+      const replay = await this.replay(scope, now);
+      if (replay !== null) return replay;
+    }
+
+    try {
+      return await this.acceptNew(command, scope, now);
+    } catch (error) {
+      // A concurrent retry with the same key won the race, before our check or
+      // during our save: answer as its replay (ext. 6c). A different key stays 6a.
+      if (error instanceof AttemptAlreadyExistsError && scope !== undefined) {
+        const replay = await this.replay(scope, now);
+        if (replay !== null) return replay;
+      }
+      throw error;
+    }
+  }
+
+  /**
+   * UC-04.2 + A-06 + RNF-06: reads the explorer's attempt, reconciling and persisting
+   * expiration on read so `status`, `serverNow` and `remainingMs` are always authoritative.
+   */
+  async getAttempt(
+    attemptId: string,
+    actorId: string,
+  ): Promise<MissionParticipantView> {
+    const now = this.clock.now();
+    const attempt = await this.requireAttempt(attemptId);
+    assertCanReadAttempt(attempt, actorId);
+
+    const mission = await this.requireMission(attempt.missionId);
+    const reconciled = await this.reconcileAndSave(attempt, mission, now);
+    return toMissionParticipantView(reconciled, mission, now);
+  }
+
+  /**
+   * UC-05.4 + A-05 + A-06: permanently abandons an active attempt (0 XP).
+   * If the attempt has already reached its deadline, persists `EXPIRED` and throws `AttemptExpiredError`.
+   */
+  async abandon(
+    attemptId: string,
+    actorId: string,
+  ): Promise<MissionParticipantView> {
+    const now = this.clock.now();
+    const attempt = await this.requireAttempt(attemptId);
+    if (attempt.explorerId !== actorId) {
+      throw new ForbiddenAttemptActionError(attempt.id, 'abandon');
+    }
+
+    const mission = await this.requireMission(attempt.missionId);
+    const reconciled = await this.reconcileAndSave(attempt, mission, now);
+    const abandoned = abandonAttempt(reconciled, actorId, now);
+    await this.attempts.save(abandoned, {
+      events: [attemptFinished(abandoned, mission)],
+    });
+    return toMissionParticipantView(abandoned, mission, now);
+  }
+
+  /**
+   * UC-04.3 + A-06: sweeps overdue `IN_PROGRESS` attempts and marks them `EXPIRED`,
+   * each with its `quest.attempt.finished.v1` (`EXPIRED`) in the same transaction.
+   */
+  async expireOverdueAttempts(): Promise<{ expiredAttemptIds: string[] }> {
+    const now = this.clock.now();
+    const overdue = await this.attempts.findOverdueInProgress(now);
+    const expiredAttemptIds: string[] = [];
+    const missions = new Map<string, Mission>();
+
+    for (const attempt of overdue) {
+      let mission = missions.get(attempt.missionId);
+      if (mission === undefined) {
+        mission = await this.requireMission(attempt.missionId);
+        missions.set(mission.id, mission);
+      }
+      const reconciled = await this.reconcileAndSave(attempt, mission, now);
+      if (reconciled !== attempt) {
+        expiredAttemptIds.push(reconciled.id);
       }
     }
 
+    return { expiredAttemptIds };
+  }
+
+  private async acceptNew(
+    command: AcceptMissionCommand,
+    scope: AcceptIdempotencyScope | undefined,
+    now: Date,
+  ): Promise<MissionParticipantView> {
     const mission = await this.missions.findById(command.missionId);
     if (mission === null) {
       throw new MissionUnavailableError(command.missionId, 'mission not found');
@@ -94,98 +174,47 @@ export class AttemptsService {
     }
 
     const attempt = createAttempt(
-      {
-        id: this.idGenerator.next(),
-        mission,
-        explorerId: command.explorerId,
-      },
+      { id: this.idGenerator.next(), mission, explorerId: command.explorerId },
       now,
     );
-
-    await this.attempts.save(attempt);
-    if (key !== undefined) {
-      await this.idempotency.save(
-        { explorerId: command.explorerId, missionId: command.missionId, key },
-        attempt.id,
-      );
-    }
-
+    // Attempt, idempotency key and quest.attempt.accepted.v1 in one transaction.
+    await this.attempts.save(attempt, {
+      events: [attemptAccepted(attempt, mission)],
+      idempotency: scope,
+    });
     return toMissionParticipantView(attempt, mission, now);
   }
 
-  /**
-   * UC-04.2 + A-06 + RNF-06: reads the explorer's attempt, reconciling and persisting
-   * expiration on read so `status`, `serverNow` and `remainingMs` are always authoritative.
-   */
-  async getAttempt(
-    attemptId: string,
-    actorId: string,
-  ): Promise<MissionParticipantView> {
-    const now = this.clock.now();
-    const attempt = await this.requireAttempt(attemptId);
-    assertCanReadAttempt(attempt, actorId);
-
-    const reconciled = await this.reconcileAndSave(attempt, now);
-    const mission = await this.requireMission(reconciled.missionId);
+  /** The attempt recorded under `scope`, reconciled, or null when the key is new. */
+  private async replay(
+    scope: AcceptIdempotencyScope,
+    now: Date,
+  ): Promise<MissionParticipantView | null> {
+    const existingId = await this.idempotency.findAttemptId(scope);
+    if (existingId === null) return null;
+    const existing = await this.requireAttempt(existingId);
+    const mission = await this.requireMission(existing.missionId);
+    const reconciled = await this.reconcileAndSave(existing, mission, now);
     return toMissionParticipantView(reconciled, mission, now);
   }
 
   /**
-   * UC-05.4 + A-05 + A-06: permanently abandons an active attempt (0 XP).
-   * If the attempt has already reached its deadline, persists `EXPIRED` and throws `AttemptExpiredError`.
+   * A-06: persists EXPIRED once the deadline has passed, with its
+   * quest.attempt.finished.v1. Returns the same object when nothing changed.
    */
-  async abandon(
-    attemptId: string,
-    actorId: string,
-  ): Promise<MissionParticipantView> {
-    const now = this.clock.now();
-    const attempt = await this.requireAttempt(attemptId);
-    if (attempt.explorerId !== actorId) {
-      throw new ForbiddenAttemptActionError(attempt.id, 'abandon');
-    }
-
-    const reconciled = await this.reconcileAndSave(attempt, now);
-    const abandoned = abandonAttempt(reconciled, actorId, now);
-    await this.attempts.save(abandoned);
-
-    const mission = await this.requireMission(abandoned.missionId);
-    return toMissionParticipantView(abandoned, mission, now);
-  }
-
-  /**
-   * UC-04.3 + A-06: sweeps overdue `IN_PROGRESS` attempts and marks them `EXPIRED`.
-   * Returns their IDs so the future periodic job can emit `quest.attempt.finished` (`EXPIRED`).
-   */
-  async expireOverdueAttempts(): Promise<{ expiredAttemptIds: string[] }> {
-    const now = this.clock.now();
-    const overdue = await this.attempts.findOverdueInProgress(now);
-    const expiredAttemptIds: string[] = [];
-
-    for (const attempt of overdue) {
-      const { attempt: reconciled, changed } = reconcileAttemptExpiration(
-        attempt,
-        now,
-      );
-      if (changed) {
-        await this.attempts.save(reconciled);
-        expiredAttemptIds.push(reconciled.id);
-      }
-    }
-
-    return { expiredAttemptIds };
-  }
-
   private async reconcileAndSave(
     attempt: Attempt,
+    mission: Mission,
     now: Date,
   ): Promise<Attempt> {
     const { attempt: reconciled, changed } = reconcileAttemptExpiration(
       attempt,
       now,
     );
-    if (changed) {
-      await this.attempts.save(reconciled);
-    }
+    if (!changed) return attempt;
+    await this.attempts.save(reconciled, {
+      events: [attemptFinished(reconciled, mission)],
+    });
     return reconciled;
   }
 
