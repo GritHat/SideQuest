@@ -32,4 +32,11 @@ describe('envSchema', () => {
     expect(env.TRUSTED_ORIGINS).toEqual(['http://a.test', 'http://b.test']);
     expect(env.TRUST_PROXY).toEqual(['10.0.0.1', '10.0.0.2']);
   });
+
+  it('reads NATS_URL (empty means relay off) and the relay interval', () => {
+    expect(envSchema.parse({ ...base, NATS_URL: '' }).NATS_URL).toBeUndefined();
+    expect(envSchema.parse({ ...base, NATS_URL: 'nats://localhost:4222' }).NATS_URL).toBe('nats://localhost:4222');
+    expect(envSchema.parse(base).OUTBOX_RELAY_INTERVAL_MS).toBe(1000);
+    expect(envSchema.safeParse({ ...base, OUTBOX_RELAY_INTERVAL_MS: '0' }).success).toBe(false);
+  });
 });
