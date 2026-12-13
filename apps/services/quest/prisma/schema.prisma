@@ -137,6 +137,8 @@ model Attempt {
   deadline   DateTime?     @db.Timestamptz(6)
   finishedAt DateTime?     @map("finished_at") @db.Timestamptz(6)
   updatedAt  DateTime      @map("updated_at") @db.Timestamptz(6)
+  /// Bumped by every save; the aggregateVersion of the attempt's outbox events.
+  version    Int           @default(0)
 
   mission            Mission                    @relation(fields: [missionId], references: [id], onDelete: Restrict)
   objectivesProgress AttemptObjectiveProgress[]

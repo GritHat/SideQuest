@@ -31,9 +31,9 @@ const BOLOGNA = { lat: 44.4949, lng: 11.3426 };
 const FIXED_OFFSET = () => ({ bearingRad: Math.PI / 3, distanceMeters: 120 });
 
 function createFixture() {
-  const attempts = new InMemoryAttemptRepository();
-  const missions = new InMemoryAttemptMissionReader();
   const idempotency = new InMemoryAcceptIdempotencyStore();
+  const attempts = new InMemoryAttemptRepository(idempotency);
+  const missions = new InMemoryAttemptMissionReader();
   const clock = new FakeClock('2026-12-07T10:00:00.000Z');
   const ids = new FakeIdGenerator([
     'attempt-1',
@@ -302,5 +302,78 @@ describe('AttemptsService (R04, UC-04.1 – UC-04.3, RNF-07)', () => {
         .success,
     ).toBe(false);
     expect(idempotencyKeySchema.safeParse('valid-key-123').success).toBe(true);
+  });
+
+  it('emits accepted and finished events with the saves, once each (manifesto §3)', async () => {
+    const { attempts, clock, service } = createFixture();
+    const summary = () =>
+      attempts.events.map((event) => {
+        const payload = event.payload as Record<string, unknown>;
+        return [
+          event.definition.type,
+          payload.attemptId,
+          payload.outcome ?? null,
+        ];
+      });
+
+    const a1 = await service.acceptMission({
+      missionId: 'mission-secret-1',
+      explorerId: EXPLORER_1,
+      idempotencyKey: 'key-1',
+    });
+    // A replay returns the attempt and emits nothing new.
+    await service.acceptMission({
+      missionId: 'mission-secret-1',
+      explorerId: EXPLORER_1,
+      idempotencyKey: 'key-1',
+    });
+    const a2 = await service.acceptMission({
+      missionId: 'mission-secret-1',
+      explorerId: EXPLORER_2,
+    });
+
+    clock.advanceBy(60_000);
+    await service.abandon(a1.attemptId, EXPLORER_1);
+
+    // a2 expires at its deadline: the first read persists EXPIRED with its event,
+    // the following reads and the sweep find nothing to change.
+    clock.advanceBy(9 * 60_000);
+    await service.getAttempt(a2.attemptId, EXPLORER_2);
+    await service.getAttempt(a2.attemptId, EXPLORER_2);
+    await service.expireOverdueAttempts();
+
+    expect(summary()).toEqual([
+      ['quest.attempt.accepted.v1', a1.attemptId, null],
+      ['quest.attempt.accepted.v1', a2.attemptId, null],
+      ['quest.attempt.finished.v1', a1.attemptId, 'ABANDONED'],
+      ['quest.attempt.finished.v1', a2.attemptId, 'EXPIRED'],
+    ]);
+    expect(attempts.events[2].payload).toMatchObject({
+      authorId: AUTHOR_ID,
+      missionTitle: 'Hidden Courtyard',
+      xp: 0,
+      durationMs: 60_000,
+    });
+  });
+
+  it('emits EXPIRED from the sweep (UC-04.3)', async () => {
+    const { attempts, clock, service } = createFixture();
+    const accepted = await service.acceptMission({
+      missionId: 'mission-secret-1',
+      explorerId: EXPLORER_1,
+    });
+
+    clock.advanceBy(10 * 60_000);
+    await service.expireOverdueAttempts();
+
+    expect(attempts.events.at(-1)).toMatchObject({
+      definition: { type: 'quest.attempt.finished.v1' },
+      payload: {
+        attemptId: accepted.attemptId,
+        outcome: 'EXPIRED',
+        finishedAt: '2026-12-07T10:10:00.000Z',
+        durationMs: 10 * 60_000,
+      },
+    });
   });
 });

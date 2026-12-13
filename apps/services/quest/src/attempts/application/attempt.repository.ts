@@ -1,3 +1,4 @@
+import type { OutboxMessage } from '../../events/outbox-message.js';
 import type { Mission } from '../../missions/domain/mission.js';
 import type { Attempt } from '../domain/attempt.js';
 
@@ -12,7 +13,20 @@ export interface AttemptRepository {
     explorerId: string,
   ): Promise<Attempt | null>;
   findOverdueInProgress(now: Date): Promise<Attempt[]>;
-  save(attempt: Attempt): Promise<void>;
+  /**
+   * Saves the attempt and, in the same transaction (manifesto §3, RNF-07):
+   * - writes `events` to the outbox;
+   * - on creation, records `idempotency` for the attempt. A key already
+   *   recorded keeps its first attempt.
+   * Either everything is stored or nothing is. Creating a second attempt for
+   * the same mission and explorer throws `AttemptAlreadyExistsError` (A-02).
+   */
+  save(attempt: Attempt, options?: AttemptSaveOptions): Promise<void>;
+}
+
+export interface AttemptSaveOptions {
+  readonly events?: readonly OutboxMessage[];
+  readonly idempotency?: AcceptIdempotencyScope;
 }
 
 export interface AcceptIdempotencyScope {
@@ -21,9 +35,9 @@ export interface AcceptIdempotencyScope {
   readonly key: string;
 }
 
+/** Reads the keys `AttemptRepository.save` records with a new attempt. */
 export interface AcceptIdempotencyStore {
   findAttemptId(scope: AcceptIdempotencyScope): Promise<string | null>;
-  save(scope: AcceptIdempotencyScope, attemptId: string): Promise<void>;
 }
 
 /**

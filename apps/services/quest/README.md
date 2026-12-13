@@ -54,9 +54,13 @@ service, and a payload that breaks its contract rolls the whole save back.
 | --- | --- | --- |
 | `quest.mission.published.v1` | The author publishes a mission | `missions.version` after the save |
 | `quest.mission.withdrawn.v1` | The author withdraws it (RD-08) | `missions.version` after the save |
+| `quest.attempt.accepted.v1` | An explorer accepts a mission (UC-04.1) | `0` |
+| `quest.attempt.finished.v1` | The attempt expires (UC-04.3, at the deadline) or is abandoned (A-05) | `attempts.version` after the save |
 
-`missions.version` grows by one at every save. The `quest.attempt.*` events come with the
-attempts' persistence. `NATS_URL` turns the relay on (`OUTBOX_RELAY_INTERVAL_MS`, default
+`missions.version` and `attempts.version` grow by one at every save. An acceptance writes
+the attempt, its `Idempotency-Key` and the event in one transaction, so a concurrent retry
+with the same key is answered as a replay (RNF-07). `SUCCEEDED` (R05) and
+`quest.attempt.invalidated.v1` (RD-09) come with the features that produce them. `NATS_URL` turns the relay on (`OUTBOX_RELAY_INTERVAL_MS`, default
 1000). Without it the events wait in the outbox, and the service starts even when NATS is
 down: it keeps retrying in the background.
 
