@@ -1,4 +1,4 @@
-import {Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 
 import { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
@@ -37,9 +37,10 @@ export class PrismaMissionRepository implements MissionRepository {
 
   async save(mission: Mission): Promise<void> {
     await this.prisma.$transaction(async (tx) => {
-      const data = {
-        id: mission.id,
-        authorId: mission.authorId,
+      // Fields a save may change. id, authorId and createdAt never change, and
+      // attemptsCount belongs to the attempts adapter, which increments it
+      // atomically: writing it back here would undo a concurrent acceptance.
+      const mutable = {
         status: mission.status,
         title: mission.title,
         presentation: mission.presentation,
@@ -52,8 +53,6 @@ export class PrismaMissionRepository implements MissionRepository {
         startsAt: mission.availabilityWindow.startsAt,
         endsAt: mission.availabilityWindow.endsAt,
         equipmentNotes: mission.equipmentNotes,
-        attemptsCount: mission.attemptsCount,
-        createdAt: mission.createdAt,
         updatedAt: mission.updatedAt,
         publishedAt: mission.publishedAt,
         withdrawnAt: mission.withdrawnAt,
@@ -63,8 +62,14 @@ export class PrismaMissionRepository implements MissionRepository {
 
       await tx.mission.upsert({
         where: { id: mission.id },
-        create: data,
-        update: data,
+        create: {
+          id: mission.id,
+          authorId: mission.authorId,
+          attemptsCount: mission.attemptsCount,
+          createdAt: mission.createdAt,
+          ...mutable,
+        },
+        update: mutable,
       });
 
       const zoneCenter: GeoPoint | null =
@@ -80,23 +85,7 @@ export class PrismaMissionRepository implements MissionRepository {
             "approximate_center" = ${pointSql(zoneCenter)}
         WHERE "id" = ${mission.id}`;
 
-      // The domain owns the objective list as a whole: replace it instead of diffing.
-      await tx.missionObjective.deleteMany({
-        where: { missionId: mission.id },
-      });
-      if (mission.objectives.length > 0) {
-        await tx.missionObjective.createMany({
-          data: mission.objectives.map((objective) => ({
-            id: objective.id,
-            missionId: mission.id,
-            order: objective.order,
-            title: objective.title,
-            description: objective.description,
-            kind: objective.kind,
-            evidenceFormat: objective.evidenceFormat,
-          })),
-        });
-      }
+      await syncObjectives(tx, mission);
     });
   }
 
@@ -137,6 +126,46 @@ export class PrismaMissionRepository implements MissionRepository {
           ? null
           : { lat: row.zone_lat, lng: row.zone_lng },
     };
+  }
+}
+
+/**
+ * Brings mission_objectives in line with the domain list without touching the
+ * rows that stay: attempts reference objectives with ON DELETE RESTRICT, so
+ * deleting and recreating them would make publish, withdraw and invalidate
+ * fail on a mission that has attempts.
+ */
+async function syncObjectives(
+  tx: Prisma.TransactionClient,
+  mission: Mission,
+): Promise<void> {
+  await tx.missionObjective.deleteMany({
+    where: {
+      missionId: mission.id,
+      id: { notIn: mission.objectives.map((objective) => objective.id) },
+    },
+  });
+
+  // Sequential on purpose: one connection per transaction, deterministic errors.
+  for (const objective of mission.objectives) {
+    const fields = {
+      order: objective.order,
+      title: objective.title,
+      description: objective.description,
+      kind: objective.kind,
+      evidenceFormat: objective.evidenceFormat,
+    };
+    // Scoped by missionId: an id from another mission is never modified, and
+    // its create below fails on the primary key instead.
+    const { count } = await tx.missionObjective.updateMany({
+      where: { id: objective.id, missionId: mission.id },
+      data: fields,
+    });
+    if (count === 0) {
+      await tx.missionObjective.create({
+        data: { id: objective.id, missionId: mission.id, ...fields },
+      });
+    }
   }
 }
 
