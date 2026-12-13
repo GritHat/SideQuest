@@ -39,6 +39,19 @@ The API listens on `http://localhost:3001/api/quests`. In development, Swagger U
 | Method & path | Access | Description |
 | --- | --- | --- |
 | `GET /health` | Public | Health check |
+| `POST /missions` | User | Create a draft; the caller is the author (UC-02.1) |
+| `GET /missions/:id` | Public | Preview of a published mission; secret timed missions show only the approximate zone (UC-03.4) |
+| `GET /missions/:id/manage` | Author, admin | Full mission with objectives and exact location |
+| `PATCH /missions/:id` | Author | Edit while the mission is editable (UC-02.2) |
+| `DELETE /missions/:id` | Author | Delete a draft; published missions are withdrawn instead (A-09) |
+| `POST /missions/:id/publish` | Author | Publish a draft (UC-02.3) |
+| `POST /missions/:id/withdraw` | Author | Withdraw: no new attempts, attempts in progress go on (UC-02.4, RD-08) |
+| `POST /missions/:id/invalidate` | Admin | Invalidate with a reason (UC-01.8, RD-09) |
+
+Who may do what is decided by the mission domain, not by the controller. Errors are problem+json:
+400 malformed id or body, 401 no valid token, 403 not allowed, 404 no such mission (also a
+draft seen by the public), 409 the mission's state does not allow it, 422 a mission rule is
+broken (for example publishing without objectives).
 
 **Authentication.** The service only verifies tokens: it checks identity's ML-DSA-44 access tokens locally against `JWKS_URL` (JWK `AKP`), and requires the `iss`/`aud` values in `JWT_ISSUER`/`JWT_AUDIENCE`. The keys are cached and fetched again when a token has an unknown `kid`. The token comes from the `sq_access` cookie or from an `Authorization: Bearer` header. Every route requires authentication by default unless marked `@Public()`. Identity must be running (or reachable at `JWKS_URL`) for authenticated calls.
 
