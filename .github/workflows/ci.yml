@@ -54,6 +54,14 @@ jobs:
       - name: Lint (warnings fail the build)
         run: pnpm turbo run lint -- --deny-warnings
 
+      - name: Backend status document is up to date
+        run: |
+          pnpm docs:status
+          if ! git diff --exit-code -- docs/delivery/backend-status.md; then
+            echo "::error file=docs/delivery/backend-status.md::docs/delivery/backend-status.md is stale: update docs/delivery/requirements-status.json if needed, run 'pnpm docs:status' and commit it."
+            exit 1
+          fi
+
       - name: OpenAPI contract is up to date
         working-directory: apps/services/identity
         run: |
