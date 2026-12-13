@@ -71,6 +71,23 @@ That page POSTs `{ token, password }` to `/api/identity/password/reset`, which s
 new password hashed with Argon2id, revokes all existing sessions, and marks the email
 address verified.
 
+## Events
+
+Every public change to a user is written to the `outbox` table in the same transaction
+as the change (manifesto §3), and the relay publishes it to the JetStream stream `IDENTITY`
+(subjects `identity.>`). The payloads are the `@sidequest/contracts` schemas: only id,
+nickname and status, never email, names or password hash.
+
+| Event | When | `aggregateVersion` |
+| --- | --- | --- |
+| `identity.user.registered.v1` | Registration | `0` |
+| `identity.user.profile-changed.v1` | The nickname changes (first and last name are private: no event) | `users.version` after the change |
+| `identity.user.status-changed.v1` | Suspension, reactivation, and account deletion (`DISABLED`, RD-12) | `users.version` after the change |
+
+`NATS_URL` turns the relay on (`OUTBOX_RELAY_INTERVAL_MS`, default 1000). Without it, the
+events wait in the outbox and are published once a relay runs. The service starts even
+when NATS is down: it keeps retrying in the background.
+
 ## Demo accounts
 
 All seeded accounts use the password `Password123!`, for local demos only.
