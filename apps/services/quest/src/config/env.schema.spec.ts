@@ -18,7 +18,26 @@ describe('envSchema', () => {
       JWT_AUDIENCE: base.JWT_AUDIENCE,
       TRUSTED_ORIGINS: ['http://localhost:3001', 'http://localhost:5173'],
       TRUST_PROXY: false,
+      OUTBOX_RELAY_INTERVAL_MS: 1000,
     });
+  });
+
+  it('treats an empty NATS_URL as unset and validates the relay interval', () => {
+    expect(envSchema.parse({ ...base, NATS_URL: '' }).NATS_URL).toBeUndefined();
+    expect(
+      envSchema.parse({
+        ...base,
+        NATS_URL: 'nats://localhost:4222',
+        OUTBOX_RELAY_INTERVAL_MS: '250',
+      }),
+    ).toMatchObject({
+      NATS_URL: 'nats://localhost:4222',
+      OUTBOX_RELAY_INTERVAL_MS: 250,
+    });
+    expect(() => envSchema.parse({ ...base, NATS_URL: 'not a url' })).toThrow();
+    expect(() =>
+      envSchema.parse({ ...base, OUTBOX_RELAY_INTERVAL_MS: '0' }),
+    ).toThrow();
   });
 
   it('parses TRUSTED_ORIGINS and TRUST_PROXY lists and booleans', () => {

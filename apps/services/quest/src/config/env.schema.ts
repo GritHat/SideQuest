@@ -10,6 +10,12 @@ export const envSchema = z.object({
   JWKS_URL: z.url(),
   JWT_ISSUER: z.string().min(1),
   JWT_AUDIENCE: z.string().min(1),
+  // JetStream for quest.* events (manifesto §3). Unset: events wait in the outbox.
+  NATS_URL: z.preprocess(
+    (v) => (v === '' ? undefined : v),
+    z.string().url().optional(),
+  ),
+  OUTBOX_RELAY_INTERVAL_MS: z.coerce.number().int().positive().default(1000),
   TRUSTED_ORIGINS: z
     .string()
     .default('http://localhost:3001,http://localhost:5173')

@@ -8,6 +8,7 @@ import { CommonModule } from './common/common.module.js';
 import { JwtAuth } from './auth/jwt-auth.provider.js';
 import { ProblemDetailsFilter } from './common/problem-details.filter.js';
 import { envSchema } from './config/env.schema.js';
+import { EventsModule } from './events/events.module.js';
 import { HealthController } from './health/health.controller.js';
 import { MissionsModule } from './missions/missions.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
@@ -21,6 +22,7 @@ import { PrismaModule } from './prisma/prisma.module.js';
     ThrottlerModule.forRoot([{ ttl: 60_000, limit: 100 }]),
     CommonModule,
     PrismaModule,
+    EventsModule,
     MissionsModule,
     // Verify-only: this service never issues tokens (identity does), so no signer and no stores.
     // The global guard makes every route require a user unless it is @Public().
