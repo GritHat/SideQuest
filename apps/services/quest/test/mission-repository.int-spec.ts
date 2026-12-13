@@ -8,6 +8,7 @@ import {
   createDraftMission,
   publishMission,
   updateMission,
+  withdrawMission,
 } from '../src/missions/domain/mission.lifecycle.js';
 import type { Objective } from '../src/missions/domain/mission.types.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
@@ -65,8 +66,17 @@ describe('PrismaMissionRepository persistence', () => {
     );
   }
 
-  beforeAll(() => prisma.$connect());
+  // Stands in for attempt_objective_progress (R04): a row that references an
+  // objective with ON DELETE RESTRICT, so deleting that objective fails.
+  const REFS = 'test_objective_refs';
+  beforeAll(async () => {
+    await prisma.$connect();
+    await prisma.$executeRawUnsafe(
+      `CREATE TABLE ${REFS} (objective_id UUID NOT NULL REFERENCES mission_objectives(id) ON DELETE RESTRICT)`,
+    );
+  });
   afterAll(async () => {
+    await prisma.$executeRawUnsafe(`DROP TABLE IF EXISTS ${REFS}`);
     // mission_objectives rows go away through the cascade.
     await prisma.mission.deleteMany({ where: { id: { in: createdIds } } });
     await prisma.$disconnect();
@@ -151,5 +161,89 @@ describe('PrismaMissionRepository persistence', () => {
     await expect(
       prisma.missionObjective.count({ where: { missionId: draft.id } }),
     ).resolves.toBe(0);
+  });
+
+  it('keeps referenced objective rows through publish and withdraw (A-09)', async () => {
+    const draft = buildDraft(new Date('2026-12-09T10:00:00.000Z'));
+    createdIds.push(draft.id);
+    await repository.save(draft);
+    const [first, second] = draft.objectives;
+    await prisma.$executeRawUnsafe(
+      `INSERT INTO ${REFS} (objective_id) VALUES ($1::uuid), ($2::uuid)`,
+      first.id,
+      second.id,
+    );
+
+    const published = publishMission(draft, draft.authorId, new Date());
+    await repository.save(published);
+    const withdrawn = withdrawMission(published, draft.authorId, new Date());
+    await repository.save(withdrawn);
+
+    await expect(repository.findById(draft.id)).resolves.toEqual(withdrawn);
+    await prisma.$executeRawUnsafe(
+      `DELETE FROM ${REFS} WHERE objective_id IN ($1::uuid, $2::uuid)`,
+      first.id,
+      second.id,
+    );
+  });
+
+  it('updates kept objectives in place, adds new ones and removes dropped ones', async () => {
+    const draft = buildDraft(new Date('2026-12-09T10:00:00.000Z'));
+    createdIds.push(draft.id);
+    await repository.save(draft);
+    const [first, second] = draft.objectives;
+    await prisma.$executeRawUnsafe(
+      `INSERT INTO ${REFS} (objective_id) VALUES ($1::uuid)`,
+      second.id,
+    );
+
+    const added: Objective = {
+      id: ids.next(),
+      order: 2,
+      title: 'Find the plaque',
+      description: 'Read the date on the plaque',
+      kind: 'SELF_REPORTED',
+      evidenceFormat: null,
+    };
+    const updated = updateMission(
+      draft,
+      {
+        objectives: [{ ...second, order: 1, title: 'Answer it first' }, added],
+      },
+      draft.authorId,
+      new Date('2026-12-09T11:00:00.000Z'),
+    );
+    await repository.save(updated);
+
+    const reloaded = await repository.findById(draft.id);
+    expect(reloaded).toEqual(updated);
+    await expect(
+      prisma.missionObjective.count({ where: { id: first.id } }),
+    ).resolves.toBe(0);
+    await prisma.$executeRawUnsafe(
+      `DELETE FROM ${REFS} WHERE objective_id = $1::uuid`,
+      second.id,
+    );
+  });
+
+  it('does not overwrite attempts_count, which attempts increment atomically (A-01)', async () => {
+    const draft = buildDraft(new Date('2026-12-09T10:00:00.000Z'));
+    createdIds.push(draft.id);
+    await repository.save(draft);
+    const published = publishMission(draft, draft.authorId, new Date());
+    await repository.save(published);
+
+    // An acceptance lands after `published` was read.
+    await prisma.mission.update({
+      where: { id: draft.id },
+      data: { attemptsCount: { increment: 1 } },
+    });
+    await repository.save(
+      withdrawMission(published, draft.authorId, new Date()),
+    );
+
+    const reloaded = await repository.findById(draft.id);
+    expect(reloaded?.status).toBe('WITHDRAWN');
+    expect(reloaded?.attemptsCount).toBe(1);
   });
 });
