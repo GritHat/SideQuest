@@ -127,7 +127,9 @@ describe('attempt events through the outbox', () => {
       { outcome: 'ABANDONED', xp: 0, durationMs: 5 * 60_000 },
     );
     const json = JSON.stringify(rows.map((row) => row.payload));
-    expect(json).not.toContain('SECRET');
+    // The mode is SECRET_TIMED: look for the secret texts themselves.
+    expect(json).not.toContain('SECRET_PRESENTATION');
+    expect(json).not.toContain('SECRET_OBJECTIVE');
     expect(json).not.toContain('45.0703');
   });
 

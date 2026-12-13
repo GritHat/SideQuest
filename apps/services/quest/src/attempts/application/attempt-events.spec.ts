@@ -67,7 +67,8 @@ describe('attempt events', () => {
     });
     expect(event.occurredAt).toEqual(T0);
     const json = JSON.stringify(event.payload);
-    expect(json).not.toContain('SECRET');
+    expect(json).not.toContain('SECRET_PRESENTATION');
+    expect(json).not.toContain('SECRET_OBJECTIVE');
     expect(json).not.toContain('44.4949');
   });
 
