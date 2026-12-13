@@ -18,6 +18,8 @@ export const notificationViewSchema = z.object({
   id: z.uuid(),
   type: z.string(),
   payload: z.record(z.string(), z.unknown()),
+  /** Nickname of each user id in the payload; null for a deleted account (RD-12) or one not known yet. */
+  users: z.record(z.uuid(), z.string().nullable()),
   createdAt: z.iso.datetime(),
   readAt: z.iso.datetime().nullable(),
 });

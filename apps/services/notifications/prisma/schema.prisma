@@ -39,3 +39,19 @@ model InboxEvent {
 
   @@map("inbox")
 }
+
+/// Local projection of identity's users (manifesto §3): only what notifications
+/// show, fed by identity.user.* events. Each field keeps the aggregateVersion it
+/// came from, so a late or redelivered event never overwrites a newer value.
+model UserProfile {
+  userId          String   @id @db.Uuid
+  /// Null until identity.user.registered arrives (events can come out of order).
+  username        String?
+  usernameVersion Int      @default(-1)
+  /// ACTIVE, SUSPENDED or DISABLED (deleted account, RD-12).
+  status          String   @default("ACTIVE")
+  statusVersion   Int      @default(-1)
+  updatedAt       DateTime @db.Timestamptz(3)
+
+  @@map("user_profiles")
+}
