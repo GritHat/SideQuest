@@ -53,10 +53,12 @@ notifications after the commit.
 | --- | --- | --- |
 | `quest.attempt.accepted.v1` | the mission's author | `attempt.accepted` |
 | `quest.attempt.finished.v1` (`SUCCEEDED` / `EXPIRED`) | the explorer | `attempt.succeeded` / `attempt.expired` |
+| `quest.attempt.finished.v1` (`ABANDONED`) | the mission's author (A-05) | `attempt.abandoned` |
 | `quest.attempt.invalidated.v1` | the explorer | `attempt.invalidated` |
 | `quest.evidence.reviewed.v1` | the explorer | `evidence.reviewed` |
 
-An abandonment does not notify the explorer, who abandoned the attempt themselves. A payload
+An abandonment does not notify the explorer, who abandoned the attempt themselves. Payloads carry
+the mission title from the event, so the SPA can render them without asking quest. A payload
 that breaks its contract is logged and dropped: retrying it cannot fix it. Without `NATS_URL`
 nothing is consumed, and the events wait in the stream.
 

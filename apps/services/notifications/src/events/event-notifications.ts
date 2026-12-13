@@ -12,6 +12,7 @@ import type { NotificationPayload } from '../notifications/notification.js';
 export const NOTIFICATION_TYPES = {
   attemptAccepted: 'attempt.accepted',
   attemptSucceeded: 'attempt.succeeded',
+  attemptAbandoned: 'attempt.abandoned',
   attemptExpired: 'attempt.expired',
   attemptInvalidated: 'attempt.invalidated',
   evidenceReviewed: 'evidence.reviewed',
@@ -41,24 +42,53 @@ export function notificationsFor(event: EventEnvelope): NotificationDraft[] {
   const accepted = readEvent(questAttemptAcceptedV1, event);
   if (accepted) {
     // UC-04.1 step 6: the author learns that someone accepted the mission.
-    const { attemptId, missionId, explorerId, authorId, acceptedAt } =
-      accepted.payload;
+    const {
+      attemptId,
+      missionId,
+      missionTitle,
+      explorerId,
+      authorId,
+      acceptedAt,
+    } = accepted.payload;
     return [
       {
         recipientId: authorId,
         type: NOTIFICATION_TYPES.attemptAccepted,
-        payload: { attemptId, missionId, explorerId, acceptedAt },
+        payload: { attemptId, missionId, missionTitle, explorerId, acceptedAt },
       },
     ];
   }
 
   const finished = readEvent(questAttemptFinishedV1, event);
   if (finished) {
-    const { attemptId, missionId, explorerId, outcome, xp, finishedAt } =
-      finished.payload;
-    // The explorer abandoned it themselves: nothing to tell them. The author's
-    // notification (A-05) needs `authorId` in the event, which the contract lacks.
-    if (outcome === 'ABANDONED') return [];
+    const {
+      attemptId,
+      missionId,
+      missionTitle,
+      explorerId,
+      authorId,
+      outcome,
+      xp,
+      finishedAt,
+    } = finished.payload;
+    if (outcome === 'ABANDONED') {
+      // A-05: abandoning is final and the author is told. The explorer did it
+      // themselves, so they get nothing.
+      return [
+        {
+          recipientId: authorId,
+          type: NOTIFICATION_TYPES.attemptAbandoned,
+          payload: {
+            attemptId,
+            missionId,
+            missionTitle,
+            explorerId,
+            finishedAt,
+          },
+        },
+      ];
+    }
+    // SUCCEEDED (UC-05.3 outcome) or EXPIRED (UC-04.3): the explorer is told.
     return [
       {
         recipientId: explorerId,
@@ -66,7 +96,7 @@ export function notificationsFor(event: EventEnvelope): NotificationDraft[] {
           outcome === 'SUCCEEDED'
             ? NOTIFICATION_TYPES.attemptSucceeded
             : NOTIFICATION_TYPES.attemptExpired,
-        payload: { attemptId, missionId, xp, finishedAt },
+        payload: { attemptId, missionId, missionTitle, xp, finishedAt },
       },
     ];
   }
@@ -97,6 +127,7 @@ export function notificationsFor(event: EventEnvelope): NotificationDraft[] {
       evidenceId,
       attemptId,
       missionId,
+      missionTitle,
       objectiveId,
       explorerId,
       decision,
@@ -111,6 +142,7 @@ export function notificationsFor(event: EventEnvelope): NotificationDraft[] {
           evidenceId,
           attemptId,
           missionId,
+          missionTitle,
           objectiveId,
           decision,
           feedback,

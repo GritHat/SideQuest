@@ -35,6 +35,7 @@ describe('EventNotificationHandler', () => {
     payload: {
       attemptId: ids.next(),
       missionId: ids.next(),
+      missionTitle: 'Torino by night',
       explorerId: ids.next(),
       authorId,
       acceptedAt: clock.now().toISOString(),
@@ -60,6 +61,7 @@ describe('EventNotificationHandler', () => {
       type: 'attempt.accepted',
       payload: {
         explorerId: (event.payload as { explorerId: string }).explorerId,
+        missionTitle: 'Torino by night',
       },
       readAt: null,
     });
