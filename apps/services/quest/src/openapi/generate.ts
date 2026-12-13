@@ -8,6 +8,9 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 
 process.env.DATABASE_URL ??=
   'postgresql://openapi:openapi@localhost:5432/openapi';
+process.env.JWKS_URL ??= 'http://localhost:3000/.well-known/jwks.json';
+process.env.JWT_ISSUER ??= 'openapi';
+process.env.JWT_AUDIENCE ??= 'openapi';
 
 const { AppModule } = await import('../app.module.js');
 const { API_PREFIX, APP_OPTIONS } = await import('../app.setup.js');
