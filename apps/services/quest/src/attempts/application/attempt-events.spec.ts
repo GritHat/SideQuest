@@ -1,0 +1,111 @@
+import {
+  questAttemptAcceptedV1,
+  questAttemptFinishedV1,
+} from '@sidequest/contracts';
+
+import {
+  createDraftMission,
+  publishMission,
+} from '../../missions/domain/mission.lifecycle.js';
+import {
+  abandonAttempt,
+  createAttempt,
+  reconcileAttemptExpiration,
+} from '../domain/attempt.lifecycle.js';
+import { attemptAccepted, attemptFinished } from './attempt-events.js';
+
+const AUTHOR = '0193a7c0-0000-7000-8000-000000000001';
+const EXPLORER = '0193a7c0-0000-7000-8000-000000000002';
+const T0 = new Date('2026-12-07T10:00:00.000Z');
+
+const mission = publishMission(
+  createDraftMission(
+    {
+      id: '0193a7c0-0000-7000-8000-000000000003',
+      authorId: AUTHOR,
+      title: 'Hidden Courtyard',
+      presentation: 'SECRET_PRESENTATION',
+      category: 'MYSTERY',
+      difficulty: 'HARD',
+      mode: 'SECRET_TIMED',
+      durationMinutes: 10,
+      location: { lat: 44.4949, lng: 11.3426 },
+      objectives: [
+        {
+          id: '0193a7c0-0000-7000-8000-000000000004',
+          order: 1,
+          title: 'SECRET_OBJECTIVE',
+          description: 'Enter via the side door',
+          kind: 'SELF_REPORTED',
+          evidenceFormat: null,
+        },
+      ],
+    },
+    T0,
+    () => ({ bearingRad: 0, distanceMeters: 100 }),
+  ),
+  AUTHOR,
+  T0,
+);
+const attempt = createAttempt(
+  { id: '0193a7c0-0000-7000-8000-000000000005', mission, explorerId: EXPLORER },
+  T0,
+);
+
+describe('attempt events', () => {
+  it('builds an accepted event that satisfies the v1 contract and carries no secret', () => {
+    const event = attemptAccepted(attempt, mission);
+
+    expect(questAttemptAcceptedV1.payload.parse(event.payload)).toEqual({
+      attemptId: attempt.id,
+      missionId: mission.id,
+      missionTitle: 'Hidden Courtyard',
+      explorerId: EXPLORER,
+      authorId: AUTHOR,
+      acceptedAt: '2026-12-07T10:00:00.000Z',
+      deadline: '2026-12-07T10:10:00.000Z',
+    });
+    expect(event.occurredAt).toEqual(T0);
+    const json = JSON.stringify(event.payload);
+    expect(json).not.toContain('SECRET_PRESENTATION');
+    expect(json).not.toContain('SECRET_OBJECTIVE');
+    expect(json).not.toContain('44.4949');
+  });
+
+  it('builds finished events for ABANDONED and EXPIRED with no XP', () => {
+    const abandoned = abandonAttempt(
+      attempt,
+      EXPLORER,
+      new Date('2026-12-07T10:03:00.000Z'),
+    );
+    expect(
+      questAttemptFinishedV1.payload.parse(
+        attemptFinished(abandoned, mission).payload,
+      ),
+    ).toMatchObject({
+      outcome: 'ABANDONED',
+      authorId: AUTHOR,
+      xp: 0,
+      durationMs: 3 * 60_000,
+      category: 'MYSTERY',
+      mode: 'SECRET_TIMED',
+    });
+
+    const { attempt: expired } = reconcileAttemptExpiration(
+      attempt,
+      new Date('2026-12-07T10:30:00.000Z'),
+    );
+    const event = attemptFinished(expired, mission);
+    // Expiry happens at the deadline, not when it was noticed (A-06).
+    expect(event.occurredAt).toEqual(new Date('2026-12-07T10:10:00.000Z'));
+    expect(questAttemptFinishedV1.payload.parse(event.payload)).toMatchObject({
+      outcome: 'EXPIRED',
+      xp: 0,
+      durationMs: 10 * 60_000,
+    });
+  });
+
+  it('refuses an attempt that is not finished', () => {
+    expect(() => attemptFinished(attempt, mission)).toThrow(/is not finished/);
+  });
+});

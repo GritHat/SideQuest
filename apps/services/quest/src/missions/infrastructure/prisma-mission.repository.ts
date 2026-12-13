@@ -2,6 +2,10 @@ import { Injectable } from '@nestjs/common';
 
 import { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
+import {
+  type OutboxMessage,
+  toOutboxRow,
+} from '../../events/outbox-message.js';
 import type { MissionRepository } from '../application/mission.repository.js';
 import type { Mission } from '../domain/mission.js';
 import type { ApproximateZone, GeoPoint } from '../domain/mission.types.js';
@@ -35,7 +39,10 @@ export class PrismaMissionRepository implements MissionRepository {
     return toDomain(row, points);
   }
 
-  async save(mission: Mission): Promise<void> {
+  async save(
+    mission: Mission,
+    events: readonly OutboxMessage[] = [],
+  ): Promise<void> {
     await this.prisma.$transaction(async (tx) => {
       // Fields a save may change. id, authorId and createdAt never change, and
       // attemptsCount belongs to the attempts adapter, which increments it
@@ -60,7 +67,8 @@ export class PrismaMissionRepository implements MissionRepository {
         invalidationReason: mission.invalidationReason,
       };
 
-      await tx.mission.upsert({
+      // version counts saves: it orders this mission's events for consumers.
+      const { version } = await tx.mission.upsert({
         where: { id: mission.id },
         create: {
           id: mission.id,
@@ -69,7 +77,8 @@ export class PrismaMissionRepository implements MissionRepository {
           createdAt: mission.createdAt,
           ...mutable,
         },
-        update: mutable,
+        update: { ...mutable, version: { increment: 1 } },
+        select: { version: true },
       });
 
       const zoneCenter: GeoPoint | null =
@@ -86,6 +95,14 @@ export class PrismaMissionRepository implements MissionRepository {
         WHERE "id" = ${mission.id}`;
 
       await syncObjectives(tx, mission);
+
+      // Same transaction as the change (manifesto §3). A payload that breaks its
+      // contract throws here and rolls the whole save back.
+      if (events.length > 0) {
+        await tx.outboxEvent.createMany({
+          data: events.map((event) => toOutboxRow(event, mission.id, version)),
+        });
+      }
     });
   }
 

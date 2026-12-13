@@ -248,9 +248,6 @@ describe('PrismaAttemptRepository & PrismaAcceptIdempotencyStore persistence', (
       { id: ids.next(), mission, explorerId: explorerB },
       new Date('2026-12-10T10:00:00.000Z'),
     );
-    await attempts.save(attemptA);
-    await attempts.save(attemptB);
-
     const scopeA = {
       explorerId: explorerA,
       missionId: mission.id,
@@ -264,12 +261,13 @@ describe('PrismaAttemptRepository & PrismaAcceptIdempotencyStore persistence', (
 
     await expect(idempotency.findAttemptId(scopeA)).resolves.toBeNull();
 
-    await idempotency.save(scopeA, attemptA.id);
+    // The key is recorded in the same transaction as the attempt it belongs to.
+    await attempts.save(attemptA, { idempotency: scopeA });
     await expect(idempotency.findAttemptId(scopeA)).resolves.toBe(attemptA.id);
     await expect(idempotency.findAttemptId(scopeB)).resolves.toBeNull();
 
-    // Repeated save with the same key must not fail and must preserve the original attemptId.
-    await idempotency.save(scopeA, attemptB.id);
+    // A key already recorded must not fail the save and keeps its first attemptId.
+    await attempts.save(attemptB, { idempotency: scopeA });
     await expect(idempotency.findAttemptId(scopeA)).resolves.toBe(attemptA.id);
   });
 

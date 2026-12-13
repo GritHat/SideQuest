@@ -55,6 +55,28 @@ broken (for example publishing without objectives).
 
 **Authentication.** The service only verifies tokens: it checks identity's ML-DSA-44 access tokens locally against `JWKS_URL` (JWK `AKP`), and requires the `iss`/`aud` values in `JWT_ISSUER`/`JWT_AUDIENCE`. The keys are cached and fetched again when a token has an unknown `kid`. The token comes from the `sq_access` cookie or from an `Authorization: Bearer` header. Every route requires authentication by default unless marked `@Public()`. Identity must be running (or reachable at `JWKS_URL`) for authenticated calls.
 
+## Events
+
+Every published change is written to the `outbox` table in the same transaction as the
+change (manifesto §3), and the relay publishes it to the JetStream stream `QUEST`
+(subjects `quest.>`). Payloads are parsed with the `@sidequest/contracts` schemas before the
+row is written: secret objectives, the presentation and the exact location never leave the
+service, and a payload that breaks its contract rolls the whole save back.
+
+| Event | When | `aggregateVersion` |
+| --- | --- | --- |
+| `quest.mission.published.v1` | The author publishes a mission | `missions.version` after the save |
+| `quest.mission.withdrawn.v1` | The author withdraws it (RD-08) | `missions.version` after the save |
+| `quest.attempt.accepted.v1` | An explorer accepts a mission (UC-04.1) | `0` |
+| `quest.attempt.finished.v1` | The attempt expires (UC-04.3, at the deadline) or is abandoned (A-05) | `attempts.version` after the save |
+
+`missions.version` and `attempts.version` grow by one at every save. An acceptance writes
+the attempt, its `Idempotency-Key` and the event in one transaction, so a concurrent retry
+with the same key is answered as a replay (RNF-07). `SUCCEEDED` (R05) and
+`quest.attempt.invalidated.v1` (RD-09) come with the features that produce them. `NATS_URL` turns the relay on (`OUTBOX_RELAY_INTERVAL_MS`, default
+1000). Without it the events wait in the outbox, and the service starts even when NATS is
+down: it keeps retrying in the background.
+
 ## Quality checks
 
 ```bash

@@ -2,7 +2,11 @@ import { Injectable } from '@nestjs/common';
 
 import { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
-import type { AttemptRepository } from '../application/attempt.repository.js';
+import { toOutboxRow } from '../../events/outbox-message.js';
+import type {
+  AttemptRepository,
+  AttemptSaveOptions,
+} from '../application/attempt.repository.js';
 import { AttemptAlreadyExistsError } from '../domain/attempt.errors.js';
 import type { Attempt } from '../domain/attempt.js';
 
@@ -80,16 +84,20 @@ export class PrismaAttemptRepository implements AttemptRepository {
     return rows.map(toDomain);
   }
 
-  async save(attempt: Attempt): Promise<void> {
+  async save(
+    attempt: Attempt,
+    { events = [], idempotency }: AttemptSaveOptions = {},
+  ): Promise<void> {
     try {
       await this.prisma.$transaction(async (tx) => {
-        const doesAttemptAlreadyExists = await tx.attempt.findUnique({
+        const existing = await tx.attempt.findUnique({
           where: { id: attempt.id },
           select: { id: true },
         });
 
-        if (doesAttemptAlreadyExists === null) {
-          await tx.attempt.create({
+        let version: number;
+        if (existing === null) {
+          ({ version } = await tx.attempt.create({
             data: {
               id: attempt.id,
               missionId: attempt.missionId,
@@ -109,19 +117,36 @@ export class PrismaAttemptRepository implements AttemptRepository {
                 ),
               },
             },
-          });
+            select: { version: true },
+          }));
           await tx.mission.update({
             where: { id: attempt.missionId },
             data: { attemptsCount: { increment: 1 } },
           });
+          if (idempotency !== undefined) {
+            // ON CONFLICT DO NOTHING: a key already recorded keeps its first attempt.
+            await tx.acceptIdempotencyKey.createMany({
+              data: [
+                {
+                  explorerId: idempotency.explorerId,
+                  missionId: idempotency.missionId,
+                  key: idempotency.key,
+                  attemptId: attempt.id,
+                },
+              ],
+              skipDuplicates: true,
+            });
+          }
         } else {
-          await tx.attempt.update({
+          // version counts saves: it orders this attempt's events for consumers.
+          ({ version } = await tx.attempt.update({
             where: { id: attempt.id },
             data: {
               status: attempt.status,
               deadline: attempt.deadline,
               finishedAt: attempt.finishedAt,
               updatedAt: attempt.updatedAt,
+              version: { increment: 1 },
               objectivesProgress: {
                 update: attempt.objectivesProgress.map(
                   ({ objectiveId, status, completedAt }) => ({
@@ -136,6 +161,17 @@ export class PrismaAttemptRepository implements AttemptRepository {
                 ),
               },
             },
+            select: { version: true },
+          }));
+        }
+
+        // Same transaction as the change (manifesto §3). A payload that breaks its
+        // contract throws here and rolls the whole save back.
+        if (events.length > 0) {
+          await tx.outboxEvent.createMany({
+            data: events.map((event) =>
+              toOutboxRow(event, attempt.id, version),
+            ),
           });
         }
       });
@@ -144,7 +180,8 @@ export class PrismaAttemptRepository implements AttemptRepository {
         error instanceof Prisma.PrismaClientKnownRequestError &&
         error.code === 'P2002'
       ) {
-        //Unique constraint violation, this is needed if the user sends two concurrent request on the same mission
+        // Two concurrent acceptances of the same mission by the same explorer:
+        // the unique (mission_id, explorer_id) lets one through (A-02).
         const winner = await this.findByMissionAndExplorer(
           attempt.missionId,
           attempt.explorerId,

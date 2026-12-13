@@ -203,6 +203,11 @@ jobs:
 
       # Typecheck, lint and unit tests of every package already run in the identity job.
 
+      # nest build resolves @sidequest/* through their dist/, so build the workspace packages first.
+      - name: Build workspace dependencies
+        working-directory: ${{ github.workspace }}
+        run: pnpm turbo run build --filter=@sidequest/quest^...
+
       - name: OpenAPI contract is up to date
         run: |
           pnpm openapi:generate

@@ -162,4 +162,64 @@ describe('MissionsService (R02 use cases)', () => {
     );
     expect(repository.count()).toBe(1);
   });
+
+  it('emits quest.mission.published.v1 and .withdrawn.v1 with the save, and nothing for drafts or edits (manifesto §3)', async () => {
+    const { repository, clock, service } = createFixture();
+    const draft = await service.createDraft(AUTHOR_ID, {
+      title: 'Walk',
+      presentation: 'Simple walk',
+      category: 'URBAN',
+      difficulty: 'EASY',
+      mode: 'ORDINARY',
+      objectives: [
+        {
+          order: 1,
+          title: 'Step 1',
+          description: 'Walk 1 km',
+          kind: 'SELF_REPORTED',
+          evidenceFormat: null,
+        },
+      ],
+    });
+    await service.update(draft.id, AUTHOR_ID, { title: 'Longer walk' });
+    expect(repository.events).toEqual([]);
+
+    clock.advanceBy(60_000);
+    await service.publish(draft.id, AUTHOR_ID);
+    clock.advanceBy(60_000);
+    await service.withdraw(draft.id, AUTHOR_ID);
+    await service.invalidate(draft.id, ['admin'], 'Closed trail');
+
+    expect(
+      repository.events.map((event) => [
+        event.definition.type,
+        event.payload,
+        event.occurredAt.toISOString(),
+      ]),
+    ).toEqual([
+      [
+        'quest.mission.published.v1',
+        {
+          missionId: 'mission-1',
+          authorId: AUTHOR_ID,
+          title: 'Longer walk',
+          category: 'URBAN',
+          difficulty: 'EASY',
+          mode: 'ORDINARY',
+          xp: expect.any(Number),
+          publishedAt: '2026-12-07T10:01:00.000Z',
+        },
+        '2026-12-07T10:01:00.000Z',
+      ],
+      [
+        'quest.mission.withdrawn.v1',
+        {
+          missionId: 'mission-1',
+          authorId: AUTHOR_ID,
+          withdrawnAt: '2026-12-07T10:02:00.000Z',
+        },
+        '2026-12-07T10:02:00.000Z',
+      ],
+    ]);
+  });
 });
