@@ -10,6 +10,7 @@ import {
 import { PrismaAcceptIdempotencyStore } from '../src/attempts/infrastructure/prisma-accept-idempotency.store.js';
 import { PrismaAttemptRepository } from '../src/attempts/infrastructure/prisma-attempt.repository.js';
 import { UuidV7Generator } from '../src/common/id-generator.js';
+import { MissionsService } from '../src/missions/application/missions.service.js';
 import type { Mission } from '../src/missions/domain/mission.js';
 import {
   createDraftMission,
@@ -304,5 +305,39 @@ describe('PrismaAttemptRepository & PrismaAcceptIdempotencyStore persistence', (
 
     const reloadedMission = await missions.findById(mission.id);
     expect(reloadedMission?.attemptsCount).toBe(1);
+  });
+
+  it('allows withdrawing a mission that already has an active attempt without breaking ON DELETE RESTRICT (RD-08, A-09)', async () => {
+    const mission = await savePublishedMission('SECRET_TIMED');
+    const explorerId = ids.next();
+    const fixedClock = { now: () => new Date('2026-12-10T10:00:00.000Z') };
+    const attemptsService = new AttemptsService(
+      attempts,
+      missions,
+      idempotency,
+      fixedClock,
+      ids,
+    );
+    const missionsService = new MissionsService(missions, fixedClock, ids);
+
+    const accepted = await attemptsService.acceptMission({
+      missionId: mission.id,
+      explorerId,
+    });
+    const withdrawn = await missionsService.withdraw(
+      mission.id,
+      mission.authorId,
+    );
+
+    expect(withdrawn.status).toBe('WITHDRAWN');
+    const reloadedMission = await missions.findById(mission.id);
+    expect(reloadedMission?.status).toBe('WITHDRAWN');
+    expect(reloadedMission?.attemptsCount).toBe(1);
+
+    const reloadedAttempt = await attempts.findById(accepted.attemptId);
+    expect(reloadedAttempt?.status).toBe('IN_PROGRESS');
+    expect(reloadedAttempt?.objectivesProgress).toHaveLength(
+      mission.objectives.length,
+    );
   });
 });
