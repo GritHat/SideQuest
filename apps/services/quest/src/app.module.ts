@@ -10,6 +10,7 @@ import { ProblemDetailsFilter } from './common/problem-details.filter.js';
 import { envSchema } from './config/env.schema.js';
 import { HealthController } from './health/health.controller.js';
 import { MissionsModule } from './missions/missions.module.js';
+import { AttemptsModule } from './attempts/attempts.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 
 @Module({
@@ -22,6 +23,7 @@ import { PrismaModule } from './prisma/prisma.module.js';
     CommonModule,
     PrismaModule,
     MissionsModule,
+    AttemptsModule,
     // Verify-only: this service never issues tokens (identity does), so no signer and no stores.
     // The global guard makes every route require a user unless it is @Public().
     AuthenticationModule.forRoot({ refreshToken: false }),
