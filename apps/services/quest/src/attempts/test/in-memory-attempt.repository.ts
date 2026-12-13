@@ -60,7 +60,10 @@ export class InMemoryAcceptIdempotencyStore implements AcceptIdempotencyStore {
   }
 
   async save(scope: AcceptIdempotencyScope, attemptId: string): Promise<void> {
-    this.records.set(this.toKey(scope), attemptId);
+    const key = this.toKey(scope);
+    if (!this.records.has(key)) {
+      this.records.set(key, attemptId);
+    }
   }
 
   private toKey(scope: AcceptIdempotencyScope): string {
