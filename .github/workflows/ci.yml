@@ -112,6 +112,10 @@ jobs:
 
       # Typecheck, lint and unit tests of every package already run in the identity job.
 
+      # nest build resolves @sidequest/* through their dist/, so build the workspace packages first.
+      - name: Build workspace dependencies
+        run: pnpm turbo run build --filter=@sidequest/notifications^...
+
       - name: OpenAPI contract is up to date
         working-directory: apps/services/notifications
         run: |
