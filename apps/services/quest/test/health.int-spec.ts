@@ -13,14 +13,26 @@ Object.assign(process.env, {
 
 const { AppModule } = await import('../src/app.module.js');
 const { APP_OPTIONS, configureApp } = await import('../src/app.setup.js');
+const { MissionsService } =
+  await import('../src/missions/application/missions.service.js');
+const { buildOpenApiDocument } = await import('../src/openapi/openapi.js');
 const { PrismaService } = await import('../src/prisma/prisma.service.js');
 
 let app: NestExpressApplication;
 
 describe('Health', () => {
   it('GET /api/quests/health returns 200 ok', async () => {
-    const res = await request(app.getHttpServer()).get('/api/quests/health').expect(200);
+    const res = await request(app.getHttpServer())
+      .get('/api/quests/health')
+      .expect(200);
     expect(res.body).toEqual({ status: 'ok' });
+  });
+
+  it('resolves application services and builds the OpenAPI document', () => {
+    expect(app.get(MissionsService)).toBeDefined();
+    const doc = buildOpenApiDocument(app);
+    expect(doc.openapi).toMatch(/^3\./);
+    expect(doc.paths).toBeDefined();
   });
 
   it('the database has the PostGIS extension the schema depends on', async () => {
@@ -35,11 +47,13 @@ describe('Health', () => {
 });
 
 beforeAll(async () => {
-  const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
-  app = configureApp(moduleRef.createNestApplication<NestExpressApplication>(APP_OPTIONS));
+  const moduleRef = await Test.createTestingModule({
+    imports: [AppModule],
+  }).compile();
+  app = configureApp(
+    moduleRef.createNestApplication<NestExpressApplication>(APP_OPTIONS),
+  );
   await app.init();
 });
 
 afterAll(() => app?.close());
-
-
