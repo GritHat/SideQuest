@@ -7,7 +7,7 @@ Missions, objectives, attempts, evidence and discovery for SideQuest (see `docs/
 
 ## Requirements
 
-- Node.js 24 LTS (`>= 24.0.0`) and pnpm (enable via `corepack enable`)
+- Node.js 24 LTS (`>= 24.7.0`, OpenSSL 3.5+ for ML-DSA-44) and pnpm (enable via `corepack enable`)
 
 ## Local setup
 
@@ -39,6 +39,8 @@ The API listens on `http://localhost:3001/api/quests`. In development, Swagger U
 | Method & path | Access | Description |
 | --- | --- | --- |
 | `GET /health` | Public | Health check |
+
+**Authentication.** The service only verifies tokens: it checks identity's ML-DSA-44 access tokens locally against `JWKS_URL` (JWK `AKP`), and requires the `iss`/`aud` values in `JWT_ISSUER`/`JWT_AUDIENCE`. The keys are cached and fetched again when a token has an unknown `kid`. The token comes from the `sq_access` cookie or from an `Authorization: Bearer` header. Every route requires authentication by default unless marked `@Public()`. Identity must be running (or reachable at `JWKS_URL`) for authenticated calls.
 
 ## Quality checks
 

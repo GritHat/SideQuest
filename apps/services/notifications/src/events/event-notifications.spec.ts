@@ -11,6 +11,7 @@ const ids = {
   objective: '0193a7c0-0000-7000-8000-000000000006',
 };
 const at = '2026-12-12T10:00:00.000Z';
+const missionTitle = 'Torino by night';
 
 const envelope = (type: string, payload: unknown): EventEnvelope => ({
   eventId: '0193a7c0-0000-7000-8000-0000000000ff',
@@ -26,7 +27,9 @@ const finished = (outcome: string, xp: number) =>
   envelope('quest.attempt.finished.v1', {
     attemptId: ids.attempt,
     missionId: ids.mission,
+    missionTitle,
     explorerId: ids.explorer,
+    authorId: ids.author,
     outcome,
     category: 'Urbana',
     mode: 'ORDINARY',
@@ -41,6 +44,7 @@ describe('notificationsFor', () => {
       envelope('quest.attempt.accepted.v1', {
         attemptId: ids.attempt,
         missionId: ids.mission,
+        missionTitle,
         explorerId: ids.explorer,
         authorId: ids.author,
         acceptedAt: at,
@@ -54,6 +58,7 @@ describe('notificationsFor', () => {
         payload: {
           attemptId: ids.attempt,
           missionId: ids.mission,
+          missionTitle,
           explorerId: ids.explorer,
           acceptedAt: at,
         },
@@ -72,6 +77,7 @@ describe('notificationsFor', () => {
         payload: {
           attemptId: ids.attempt,
           missionId: ids.mission,
+          missionTitle,
           xp,
           finishedAt: at,
         },
@@ -79,8 +85,20 @@ describe('notificationsFor', () => {
     ]);
   });
 
-  it('does not tell the explorer about their own abandonment', () => {
-    expect(notificationsFor(finished('ABANDONED', 0))).toEqual([]);
+  it('tells the author, not the explorer, about an abandonment (A-05)', () => {
+    expect(notificationsFor(finished('ABANDONED', 0))).toEqual([
+      {
+        recipientId: ids.author,
+        type: NOTIFICATION_TYPES.attemptAbandoned,
+        payload: {
+          attemptId: ids.attempt,
+          missionId: ids.mission,
+          missionTitle,
+          explorerId: ids.explorer,
+          finishedAt: at,
+        },
+      },
+    ]);
   });
 
   it('tells the explorer that an attempt was invalidated, with the reason (RD-09)', () => {
@@ -107,6 +125,7 @@ describe('notificationsFor', () => {
         evidenceId: ids.evidence,
         attemptId: ids.attempt,
         missionId: ids.mission,
+        missionTitle,
         objectiveId: ids.objective,
         explorerId: ids.explorer,
         reviewerId: ids.author,
@@ -118,7 +137,11 @@ describe('notificationsFor', () => {
     expect(draft).toMatchObject({
       recipientId: ids.explorer,
       type: NOTIFICATION_TYPES.evidenceReviewed,
-      payload: { decision: 'REJECTED', feedback: 'La foto è sfocata' },
+      payload: {
+        missionTitle,
+        decision: 'REJECTED',
+        feedback: 'La foto è sfocata',
+      },
     });
     // Who reviewed it stays out of the notification.
     expect(draft.payload).not.toHaveProperty('reviewerId');

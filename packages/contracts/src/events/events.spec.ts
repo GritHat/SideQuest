@@ -3,7 +3,7 @@ import {
   parseEnvelope,
   readEvent,
   type Producer,
-} from '@sidequest/messaging';
+} from '@sidequest/messaging/envelope';
 import {
   IDENTITY_EVENTS_V1,
   identityUserProfileChangedV1,
@@ -146,6 +146,7 @@ describe('quest v1 events', () => {
       wrap('quest', 'quest.attempt.accepted.v1', {
         attemptId: ID_2,
         missionId: ID_3,
+        missionTitle: 'Two Towers',
         explorerId: ID_4,
         authorId: ID_5,
         acceptedAt: NOW,
@@ -153,13 +154,16 @@ describe('quest v1 events', () => {
       }),
     );
     expect(accepted?.payload.deadline).toBe('2026-12-07T10:30:00.000Z');
+    expect(accepted?.payload.missionTitle).toBe('Two Towers');
 
     const finished = readEvent(
       questAttemptFinishedV1,
       wrap('quest', 'quest.attempt.finished.v1', {
         attemptId: ID_2,
         missionId: ID_3,
+        missionTitle: 'Two Towers',
         explorerId: ID_4,
+        authorId: ID_5,
         outcome: 'SUCCEEDED',
         category: 'URBAN',
         mode: 'SECRET_TIMED',
@@ -169,6 +173,8 @@ describe('quest v1 events', () => {
       }),
     );
     expect(finished?.payload.outcome).toBe('SUCCEEDED');
+    expect(finished?.payload.authorId).toBe(ID_5);
+    expect(finished?.payload.missionTitle).toBe('Two Towers');
 
     const invalidated = readEvent(
       questAttemptInvalidatedV1,
@@ -189,6 +195,7 @@ describe('quest v1 events', () => {
         evidenceId: ID_2,
         attemptId: ID_3,
         missionId: ID_4,
+        missionTitle: 'Two Towers',
         objectiveId: ID_5,
         explorerId: ID_6,
         reviewerId: ID_1,
@@ -198,13 +205,16 @@ describe('quest v1 events', () => {
       }),
     );
     expect(reviewed?.payload.decision).toBe('APPROVED');
+    expect(reviewed?.payload.missionTitle).toBe('Two Towers');
   });
 
   it('enforces XP consistency on quest.attempt.finished.v1 (A-05, A-08)', () => {
     const base = {
       attemptId: ID_2,
       missionId: ID_3,
+      missionTitle: 'Two Towers',
       explorerId: ID_4,
+      authorId: ID_5,
       category: 'URBAN',
       mode: 'ORDINARY',
       durationMs: 60_000,
@@ -253,6 +263,57 @@ describe('quest v1 events', () => {
           ...base,
           outcome: 'SUCCEEDED',
           xp: 0,
+        }),
+      ),
+    ).toThrow(InvalidEventError);
+  });
+
+  it('requires authorId on finished and missionTitle on notification-driving events (A-05, UC-04.3)', () => {
+    expect(() =>
+      readEvent(
+        questAttemptFinishedV1,
+        wrap('quest', 'quest.attempt.finished.v1', {
+          attemptId: ID_2,
+          missionId: ID_3,
+          missionTitle: 'Two Towers',
+          explorerId: ID_4,
+          outcome: 'ABANDONED',
+          category: 'URBAN',
+          mode: 'ORDINARY',
+          xp: 0,
+          durationMs: 60_000,
+          finishedAt: NOW,
+        }),
+      ),
+    ).toThrow(InvalidEventError);
+
+    expect(() =>
+      readEvent(
+        questAttemptAcceptedV1,
+        wrap('quest', 'quest.attempt.accepted.v1', {
+          attemptId: ID_2,
+          missionId: ID_3,
+          explorerId: ID_4,
+          authorId: ID_5,
+          acceptedAt: NOW,
+          deadline: null,
+        }),
+      ),
+    ).toThrow(InvalidEventError);
+
+    expect(() =>
+      readEvent(
+        questEvidenceReviewedV1,
+        wrap('quest', 'quest.evidence.reviewed.v1', {
+          evidenceId: ID_2,
+          attemptId: ID_3,
+          missionId: ID_4,
+          objectiveId: ID_5,
+          explorerId: ID_6,
+          reviewerId: ID_1,
+          decision: 'APPROVED',
+          feedback: null,
+          reviewedAt: NOW,
         }),
       ),
     ).toThrow(InvalidEventError);
