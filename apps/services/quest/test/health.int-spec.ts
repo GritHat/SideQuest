@@ -13,6 +13,8 @@ Object.assign(process.env, {
 
 const { AppModule } = await import('../src/app.module.js');
 const { APP_OPTIONS, configureApp } = await import('../src/app.setup.js');
+const { AttemptsService } =
+  await import('../src/attempts/application/attempts.service.js');
 const { MissionsService } =
   await import('../src/missions/application/missions.service.js');
 const { buildOpenApiDocument } = await import('../src/openapi/openapi.js');
@@ -30,6 +32,7 @@ describe('Health', () => {
 
   it('resolves application services and builds the OpenAPI document', () => {
     expect(app.get(MissionsService)).toBeDefined();
+    expect(app.get(AttemptsService)).toBeDefined();
     const doc = buildOpenApiDocument(app);
     expect(doc.openapi).toMatch(/^3\./);
     expect(doc.paths).toBeDefined();

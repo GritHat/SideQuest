@@ -87,6 +87,7 @@ model Mission {
   invalidationReason      String?           @map("invalidation_reason")
 
   objectives MissionObjective[]
+  attempts   Attempt[]
 
   @@index([authorId])
   @@index([status])
@@ -104,8 +105,72 @@ model MissionObjective {
   kind           ObjectiveKind   @default(SELF_REPORTED)
   evidenceFormat EvidenceFormat? @map("evidence_format")
 
-  mission Mission @relation(fields: [missionId], references: [id], onDelete: Cascade)
+  mission    Mission                    @relation(fields: [missionId], references: [id], onDelete: Cascade)
+  progresses AttemptObjectiveProgress[]
 
   @@index([missionId, order])
   @@map("mission_objectives")
+}
+
+enum AttemptStatus {
+  IN_PROGRESS
+  IN_REVIEW
+  SUCCEEDED
+  ABANDONED
+  EXPIRED
+}
+
+enum ObjectiveProgressStatus {
+  PENDING
+  SUBMITTED
+  COMPLETED
+  REJECTED
+}
+
+/// R04 / RD-02 / A-02: at most one attempt per (missionId, explorerId).
+model Attempt {
+  id         String        @id @db.Uuid
+  missionId  String        @map("mission_id") @db.Uuid
+  explorerId String        @map("explorer_id") @db.Uuid
+  status     AttemptStatus @default(IN_PROGRESS)
+  acceptedAt DateTime      @map("accepted_at") @db.Timestamptz(6)
+  deadline   DateTime?     @db.Timestamptz(6)
+  finishedAt DateTime?     @map("finished_at") @db.Timestamptz(6)
+  updatedAt  DateTime      @map("updated_at") @db.Timestamptz(6)
+
+  mission            Mission                    @relation(fields: [missionId], references: [id], onDelete: Restrict)
+  objectivesProgress AttemptObjectiveProgress[]
+  idempotencyKeys    AcceptIdempotencyKey[]
+
+  @@unique([missionId, explorerId])
+  @@index([explorerId])
+  @@index([status, deadline])
+  @@map("attempts")
+}
+
+model AttemptObjectiveProgress {
+  attemptId   String                  @map("attempt_id") @db.Uuid
+  objectiveId String                  @map("objective_id") @db.Uuid
+  status      ObjectiveProgressStatus @default(PENDING)
+  completedAt DateTime?               @map("completed_at") @db.Timestamptz(6)
+
+  attempt   Attempt          @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  objective MissionObjective @relation(fields: [objectiveId], references: [id], onDelete: Restrict)
+
+  @@id([attemptId, objectiveId])
+  @@map("attempt_objective_progress")
+}
+
+/// RNF-07 / UC-04.1 ext. 6c: idempotent retries of mission acceptance.
+model AcceptIdempotencyKey {
+  explorerId String   @map("explorer_id") @db.Uuid
+  missionId  String   @map("mission_id") @db.Uuid
+  key        String
+  attemptId  String   @map("attempt_id") @db.Uuid
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  attempt Attempt @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+
+  @@id([explorerId, missionId, key])
+  @@map("accept_idempotency_keys")
 }

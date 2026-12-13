@@ -12,6 +12,6 @@ import { PrismaMissionRepository } from './infrastructure/prisma-mission.reposit
     // PrismaService is injectable here without importing it).
     { provide: MISSION_REPOSITORY, useClass: PrismaMissionRepository },
   ],
-  exports: [MissionsService],
+  exports: [MissionsService, MISSION_REPOSITORY],
 })
 export class MissionsModule {}
