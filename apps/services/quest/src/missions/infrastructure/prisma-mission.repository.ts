@@ -14,16 +14,6 @@ import type { Mission } from '../domain/mission.js';
 import type { ApproximateZone, GeoPoint } from '../domain/mission.types.js';
 import type { ListMissionsQueryDto } from '../schemas/mission.schemas.js';
 
-type MissionGeoPoints = {
-  location: GeoPoint | null;
-  approximateCenter: GeoPoint | null;
-};
-
-const EMPTY_GEO_POINTS: MissionGeoPoints = {
-  location: null,
-  approximateCenter: null,
-};
-
 type MissionRow = Prisma.MissionModel & {
   objectives: Prisma.MissionObjectiveModel[];
 };
@@ -143,7 +133,13 @@ export class PrismaMissionRepository implements MissionRepository {
     const pointsById = await this.readGeoPointsMany(rows.map((row) => row.id));
     return {
       items: rows.map((row) =>
-        toDomain(row, pointsById.get(row.id) ?? EMPTY_GEO_POINTS),
+        toDomain(
+          row,
+          pointsById.get(row.id) ?? {
+            location: null,
+            approximateCenter: null,
+          },
+        ),
       ),
       total,
     };
@@ -214,14 +210,49 @@ export class PrismaMissionRepository implements MissionRepository {
     return { AND: and };
   }
 
-  private async readGeoPoints(id: string): Promise<MissionGeoPoints> {
-    const pointsById = await this.readGeoPointsMany([id]);
-    return pointsById.get(id) ?? EMPTY_GEO_POINTS;
+  private async readGeoPoints(id: string): Promise<{
+    location: GeoPoint | null;
+    approximateCenter: GeoPoint | null;
+  }> {
+    const rows = await this.prisma.$queryRaw<
+      {
+        location_lat: number | null;
+        location_lng: number | null;
+        zone_lat: number | null;
+        zone_lng: number | null;
+      }[]
+    >`
+      SELECT ST_Y("location"::geometry) AS "location_lat",
+             ST_X("location"::geometry) AS "location_lng",
+             ST_Y("approximate_center"::geometry) AS "zone_lat",
+             ST_X("approximate_center"::geometry) AS "zone_lng"
+      FROM "missions"
+      WHERE "id" = ${id}`;
+
+    const row = rows[0];
+    if (row === undefined) {
+      return { location: null, approximateCenter: null };
+    }
+    return {
+      location:
+        row.location_lat === null || row.location_lng === null
+          ? null
+          : { lat: row.location_lat, lng: row.location_lng },
+      approximateCenter:
+        row.zone_lat === null || row.zone_lng === null
+          ? null
+          : { lat: row.zone_lat, lng: row.zone_lng },
+    };
   }
 
   private async readGeoPointsMany(
     ids: readonly string[],
-  ): Promise<Map<string, MissionGeoPoints>> {
+  ): Promise<
+    Map<
+      string,
+      { location: GeoPoint | null; approximateCenter: GeoPoint | null }
+    >
+  > {
     if (ids.length === 0) {
       return new Map();
     }
