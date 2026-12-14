@@ -160,6 +160,13 @@ export function completeObjective(
 ): Attempt {
   assertExplorer(attempt, actorId, 'complete objective');
 
+  const reconciled = reconcileAttemptExpiration(attempt, now);
+  if (reconciled.attempt.status === 'EXPIRED') {
+    throw new Errors.AttemptExpiredError(attempt.id);
+  }
+
+  attempt = reconciled.attempt;
+
   if (attempt.status !== 'IN_PROGRESS') {
     throw new Errors.InvalidAttemptTransitionError(
       attempt.id,

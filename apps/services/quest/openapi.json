@@ -2435,12 +2435,282 @@
         ]
       }
     },
-    "/api/quests/attempts/{attemptId}": {
-      "get": {
-        "operationId": "AttemptsController_getAttempt",
+    "/api/quests/missions/{missionId}/accept": {
+      "post": {
+        "description": "Reveals objectives and exact location and starts the timer of secret timed missions. A retry with the same Idempotency-Key returns the same attempt without restarting the timer (RNF-07).",
+        "operationId": "AttemptsController_accept",
         "parameters": [
           {
-            "name": "attemptId",
+            "name": "missionId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "required": false,
+            "in": "header",
+            "description": "Client-chosen key, 1–128 characters, reused on retries",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "attemptId": {
+                      "type": "string"
+                    },
+                    "missionId": {
+                      "type": "string"
+                    },
+                    "explorerId": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "IN_PROGRESS",
+                        "IN_REVIEW",
+                        "SUCCEEDED",
+                        "ABANDONED",
+                        "EXPIRED"
+                      ]
+                    },
+                    "acceptedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "deadline": {
+                      "nullable": true,
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "finishedAt": {
+                      "nullable": true,
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "serverNow": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "remainingMs": {
+                      "nullable": true,
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "mission": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "authorId": {
+                          "type": "string"
+                        },
+                        "title": {
+                          "type": "string"
+                        },
+                        "presentation": {
+                          "type": "string"
+                        },
+                        "category": {
+                          "type": "string"
+                        },
+                        "difficulty": {
+                          "type": "string",
+                          "enum": [
+                            "EASY",
+                            "MEDIUM",
+                            "HARD"
+                          ]
+                        },
+                        "xp": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "exclusiveMinimum": true,
+                          "maximum": 9007199254740991
+                        },
+                        "mode": {
+                          "type": "string",
+                          "enum": [
+                            "ORDINARY",
+                            "SECRET_TIMED"
+                          ]
+                        },
+                        "durationMinutes": {
+                          "nullable": true,
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "location": {
+                          "nullable": true,
+                          "type": "object",
+                          "properties": {
+                            "lat": {
+                              "type": "number",
+                              "minimum": -90,
+                              "maximum": 90
+                            },
+                            "lng": {
+                              "type": "number",
+                              "minimum": -180,
+                              "maximum": 180
+                            }
+                          },
+                          "required": [
+                            "lat",
+                            "lng"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "equipmentNotes": {
+                          "nullable": true,
+                          "type": "string"
+                        },
+                        "objectives": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "order": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 9007199254740991
+                              },
+                              "title": {
+                                "type": "string"
+                              },
+                              "description": {
+                                "type": "string"
+                              },
+                              "kind": {
+                                "type": "string",
+                                "enum": [
+                                  "SELF_REPORTED",
+                                  "EVIDENCE_REQUIRED"
+                                ]
+                              },
+                              "evidenceFormat": {
+                                "nullable": true,
+                                "type": "string",
+                                "enum": [
+                                  "TEXT",
+                                  "IMAGE"
+                                ]
+                              },
+                              "progressStatus": {
+                                "type": "string",
+                                "enum": [
+                                  "PENDING",
+                                  "SUBMITTED",
+                                  "COMPLETED",
+                                  "REJECTED"
+                                ]
+                              },
+                              "completedAt": {
+                                "nullable": true,
+                                "type": "string",
+                                "format": "date-time",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "order",
+                              "title",
+                              "description",
+                              "kind",
+                              "evidenceFormat",
+                              "progressStatus",
+                              "completedAt"
+                            ],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "authorId",
+                        "title",
+                        "presentation",
+                        "category",
+                        "difficulty",
+                        "xp",
+                        "mode",
+                        "durationMinutes",
+                        "location",
+                        "equipmentNotes",
+                        "objectives"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "attemptId",
+                    "missionId",
+                    "explorerId",
+                    "status",
+                    "acceptedAt",
+                    "deadline",
+                    "finishedAt",
+                    "serverNow",
+                    "remainingMs",
+                    "mission"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed id or Idempotency-Key"
+          },
+          "401": {
+            "description": "Missing, invalid or expired access token"
+          },
+          "409": {
+            "description": "The mission cannot be accepted (not published, own mission, outside its window), or the caller already has an attempt: then `attemptId` and `acceptedAt` point to it (A-02)"
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Accept a published mission (UC-04.1)",
+        "tags": [
+          "Attempts"
+        ]
+      }
+    },
+    "/api/quests/attempts/{id}": {
+      "get": {
+        "description": "`serverNow` and `remainingMs` come from the server clock (RNF-06); an attempt past its deadline is recorded as EXPIRED on read (A-06).",
+        "operationId": "AttemptsController_get",
+        "parameters": [
+          {
+            "name": "id",
             "required": true,
             "in": "path",
             "schema": {
@@ -2674,13 +2944,13 @@
             }
           },
           "400": {
-            "description": "Malformed attempt or objective id"
+            "description": "Malformed id or Idempotency-Key"
           },
           "401": {
             "description": "Missing, invalid or expired access token"
           },
           "403": {
-            "description": "Not the explorer who owns the attempt"
+            "description": "Not the explorer of this attempt"
           },
           "404": {
             "description": "No such attempt"
@@ -2691,7 +2961,7 @@
             "cookie": []
           }
         ],
-        "summary": "Read an attempt and its objective progress (UC-04.2)",
+        "summary": "Read an attempt with the server-authoritative countdown (UC-04.2)",
         "tags": [
           "Attempts"
         ]
@@ -2946,7 +3216,7 @@
             }
           },
           "400": {
-            "description": "Malformed attempt or objective id"
+            "description": "Malformed id or Idempotency-Key"
           },
           "401": {
             "description": "Missing, invalid or expired access token"
@@ -2958,7 +3228,281 @@
             "description": "No such attempt or objective"
           },
           "409": {
-            "description": "Attempt is not active, expired, or objective requires evidence"
+            "description": "Attempt is not active or objective requires evidence"
+          },
+          "410": {
+            "description": "The attempt deadline has passed"
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Mark a self-reported objective complete (UC-05.1)",
+        "tags": [
+          "Attempts"
+        ]
+      }
+    },
+    "/api/quests/attempts/{id}/abandon": {
+      "post": {
+        "operationId": "AttemptsController_abandon",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "attemptId": {
+                      "type": "string"
+                    },
+                    "missionId": {
+                      "type": "string"
+                    },
+                    "explorerId": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "IN_PROGRESS",
+                        "IN_REVIEW",
+                        "SUCCEEDED",
+                        "ABANDONED",
+                        "EXPIRED"
+                      ]
+                    },
+                    "acceptedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "deadline": {
+                      "nullable": true,
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "finishedAt": {
+                      "nullable": true,
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "serverNow": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "remainingMs": {
+                      "nullable": true,
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "mission": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "authorId": {
+                          "type": "string"
+                        },
+                        "title": {
+                          "type": "string"
+                        },
+                        "presentation": {
+                          "type": "string"
+                        },
+                        "category": {
+                          "type": "string"
+                        },
+                        "difficulty": {
+                          "type": "string",
+                          "enum": [
+                            "EASY",
+                            "MEDIUM",
+                            "HARD"
+                          ]
+                        },
+                        "xp": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "exclusiveMinimum": true,
+                          "maximum": 9007199254740991
+                        },
+                        "mode": {
+                          "type": "string",
+                          "enum": [
+                            "ORDINARY",
+                            "SECRET_TIMED"
+                          ]
+                        },
+                        "durationMinutes": {
+                          "nullable": true,
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "location": {
+                          "nullable": true,
+                          "type": "object",
+                          "properties": {
+                            "lat": {
+                              "type": "number",
+                              "minimum": -90,
+                              "maximum": 90
+                            },
+                            "lng": {
+                              "type": "number",
+                              "minimum": -180,
+                              "maximum": 180
+                            }
+                          },
+                          "required": [
+                            "lat",
+                            "lng"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "equipmentNotes": {
+                          "nullable": true,
+                          "type": "string"
+                        },
+                        "objectives": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "order": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 9007199254740991
+                              },
+                              "title": {
+                                "type": "string"
+                              },
+                              "description": {
+                                "type": "string"
+                              },
+                              "kind": {
+                                "type": "string",
+                                "enum": [
+                                  "SELF_REPORTED",
+                                  "EVIDENCE_REQUIRED"
+                                ]
+                              },
+                              "evidenceFormat": {
+                                "nullable": true,
+                                "type": "string",
+                                "enum": [
+                                  "TEXT",
+                                  "IMAGE"
+                                ]
+                              },
+                              "progressStatus": {
+                                "type": "string",
+                                "enum": [
+                                  "PENDING",
+                                  "SUBMITTED",
+                                  "COMPLETED",
+                                  "REJECTED"
+                                ]
+                              },
+                              "completedAt": {
+                                "nullable": true,
+                                "type": "string",
+                                "format": "date-time",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "order",
+                              "title",
+                              "description",
+                              "kind",
+                              "evidenceFormat",
+                              "progressStatus",
+                              "completedAt"
+                            ],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "authorId",
+                        "title",
+                        "presentation",
+                        "category",
+                        "difficulty",
+                        "xp",
+                        "mode",
+                        "durationMinutes",
+                        "location",
+                        "equipmentNotes",
+                        "objectives"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "attemptId",
+                    "missionId",
+                    "explorerId",
+                    "status",
+                    "acceptedAt",
+                    "deadline",
+                    "finishedAt",
+                    "serverNow",
+                    "remainingMs",
+                    "mission"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed id or Idempotency-Key"
+          },
+          "401": {
+            "description": "Missing, invalid or expired access token"
+          },
+          "403": {
+            "description": "Not the explorer of this attempt"
+          },
+          "404": {
+            "description": "No such attempt"
+          },
+          "409": {
+            "description": "The attempt is already finished"
+          },
+          "410": {
+            "description": "The deadline has passed: the attempt is now EXPIRED"
           }
         },
         "security": [
@@ -2966,7 +3510,7 @@
             "cookie": []
           }
         ],
-        "summary": "Mark a self-reported objective complete (UC-05.1)",
+        "summary": "Abandon an attempt for good, with no XP (UC-05.4, A-05)",
         "tags": [
           "Attempts"
         ]

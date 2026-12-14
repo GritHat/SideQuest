@@ -1,11 +1,23 @@
 import {
   ConflictException,
   ForbiddenException,
+  GoneException,
   type HttpException,
   NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';
 
+import {
+  AttemptAlreadyExistsError,
+  AttemptError,
+  AttemptExpiredError,
+  AttemptNotFoundError,
+  ForbiddenAttemptActionError,
+  InvalidAttemptTransitionError,
+  MissionUnavailableError,
+  ObjectiveNotFoundError,
+  ObjectiveRequiresEvidenceError,
+} from '../attempts/domain/attempt.errors.js';
 import {
   ForbiddenMissionActionError,
   InvalidMissionTransitionError,
@@ -14,15 +26,6 @@ import {
   MissionNotFoundError,
   MissionValidationError,
 } from '../missions/domain/mission.errors.js';
-import {
-  AttemptError,
-  AttemptExpiredError,
-  AttemptNotFoundError,
-  ForbiddenAttemptActionError,
-  InvalidAttemptTransitionError,
-  ObjectiveNotFoundError,
-  ObjectiveRequiresEvidenceError,
-} from '../attempts/domain/attempt.errors.js';
 
 /**
  * The HTTP status of each domain error (manifesto §6). The domain stays free of
@@ -30,21 +33,7 @@ import {
  * not domain errors give undefined and keep their own handling.
  */
 export function toHttpException(error: unknown): HttpException | undefined {
-  if (error instanceof AttemptError) {
-    if (error instanceof AttemptNotFoundError || error instanceof ObjectiveNotFoundError) {
-      return new NotFoundException(error.message);
-    }
-    if (error instanceof ForbiddenAttemptActionError) {
-      return new ForbiddenException(error.message);
-    }
-    if (
-      error instanceof AttemptExpiredError ||
-      error instanceof InvalidAttemptTransitionError ||
-      error instanceof ObjectiveRequiresEvidenceError
-    ) {
-      return new ConflictException(error.message);
-    }
-  }
+  if (error instanceof AttemptError) return attemptToHttp(error);
   if (!(error instanceof MissionError)) return undefined;
   if (error instanceof MissionNotFoundError) {
     return new NotFoundException(error.message);
@@ -65,6 +54,42 @@ export function toHttpException(error: unknown): HttpException | undefined {
       message: error.message,
       errors: [...error.issues],
     });
+  }
+  return undefined;
+}
+
+function attemptToHttp(error: AttemptError): HttpException | undefined {
+  if (error instanceof AttemptNotFoundError) {
+    return new NotFoundException(error.message);
+  }
+  if (error instanceof ForbiddenAttemptActionError) {
+    return new ForbiddenException(error.message);
+  }
+  if (error instanceof AttemptAlreadyExistsError) {
+    // UC-04.1 ext. 6a: the SPA takes the explorer to the attempt they already have.
+    return new ConflictException({
+      message: error.message,
+      extensions: {
+        attemptId: error.attemptId,
+        acceptedAt: error.acceptedAt.toISOString(),
+      },
+    });
+  }
+  if (
+    error instanceof MissionUnavailableError ||
+    error instanceof InvalidAttemptTransitionError
+  ) {
+    return new ConflictException(error.message);
+  }
+  if (error instanceof AttemptExpiredError) {
+    // The time is over for good (A-06): the attempt is now EXPIRED.
+    return new GoneException(error.message);
+  }
+  if (error instanceof ObjectiveNotFoundError) {
+    return new NotFoundException(error.message);
+  }
+  if (error instanceof ObjectiveRequiresEvidenceError) {
+    return new ConflictException(error.message);
   }
   return undefined;
 }

@@ -1,7 +1,10 @@
 import {
   applyDecorators,
+  BadRequestException,
   Controller,
   Get,
+  Headers,
+  HttpCode,
   Param,
   Post,
 } from '@nestjs/common';
@@ -10,7 +13,10 @@ import {
   ApiBadRequestResponse,
   ApiConflictResponse,
   ApiCookieAuth,
+  ApiCreatedResponse,
   ApiForbiddenResponse,
+  ApiGoneResponse,
+  ApiHeader,
   ApiNotFoundResponse,
   ApiOkResponse,
   ApiOperation,
@@ -21,10 +27,13 @@ import { z } from 'zod';
 
 import type { AuthUser } from '../auth/jwt-auth.provider.js';
 import { AttemptsService } from './application/attempts.service.js';
-import { missionParticipantViewSchema } from './schemas/attempt.schemas.js';
+import {
+  idempotencyKeySchema,
+  MAX_IDEMPOTENCY_KEY_LENGTH,
+  missionParticipantViewSchema,
+} from './schemas/attempt.schemas.js';
 
-const attemptIdSchema = z.uuid();
-const objectiveIdSchema = z.uuid();
+const uuidSchema = z.uuid();
 
 const Authenticated = () =>
   applyDecorators(
@@ -34,39 +43,126 @@ const Authenticated = () =>
     }),
   );
 
+/**
+ * R04: an explorer accepts a mission, follows the server-side countdown and
+ * may abandon. Every route requires a signed-in user (global guard); whether
+ * the caller may act on the attempt is decided by the domain.
+ */
 @ApiTags('Attempts')
-@ApiBadRequestResponse({ description: 'Malformed attempt or objective id' })
-@Controller('attempts')
+@ApiCookieAuth()
+@ApiUnauthorizedResponse({
+  description: 'Missing, invalid or expired access token',
+})
+@ApiBadRequestResponse({ description: 'Malformed id or Idempotency-Key' })
+@Controller()
 export class AttemptsController {
   constructor(private readonly attempts: AttemptsService) {}
 
-  @Get(':attemptId')
-  @Authenticated()
-  @ApiOperation({ summary: 'Read an attempt and its objective progress (UC-04.2)' })
-  @ApiOkResponse({ standardSchema: missionParticipantViewSchema })
-  @ApiForbiddenResponse({ description: 'Not the explorer who owns the attempt' })
-  @ApiNotFoundResponse({ description: 'No such attempt' })
-  getAttempt(
+  @Post('missions/:missionId/accept')
+  @ApiOperation({
+    summary: 'Accept a published mission (UC-04.1)',
+    description:
+      'Reveals objectives and exact location and starts the timer of secret timed missions. ' +
+      'A retry with the same Idempotency-Key returns the same attempt without restarting the timer (RNF-07).',
+  })
+  @ApiHeader({
+    name: 'Idempotency-Key',
+    required: false,
+    description: `Client-chosen key, 1–${MAX_IDEMPOTENCY_KEY_LENGTH} characters, reused on retries`,
+  })
+  @ApiCreatedResponse({ standardSchema: missionParticipantViewSchema })
+  @ApiConflictResponse({
+    description:
+      'The mission cannot be accepted (not published, own mission, outside its window), ' +
+      'or the caller already has an attempt: then `attemptId` and `acceptedAt` point to it (A-02)',
+  })
+  accept(
     @CurrentUser() user: AuthUser,
-    @Param('attemptId', { schema: attemptIdSchema }) attemptId: string,
+    @Param('missionId', { schema: uuidSchema }) missionId: string,
+    @Headers('idempotency-key') idempotencyKey?: string,
   ) {
-    return this.attempts.getAttempt(attemptId, user.id);
+    return this.attempts.acceptMission({
+      missionId,
+      explorerId: user.id,
+      idempotencyKey: parseIdempotencyKey(idempotencyKey),
+    });
   }
 
-  @Post(':attemptId/objectives/:objectiveId/complete')
+  @Get('attempts/:id')
+  @ApiOperation({
+    summary:
+      'Read an attempt with the server-authoritative countdown (UC-04.2)',
+    description:
+      '`serverNow` and `remainingMs` come from the server clock (RNF-06); ' +
+      'an attempt past its deadline is recorded as EXPIRED on read (A-06).',
+  })
+  @ApiOkResponse({ standardSchema: missionParticipantViewSchema })
+  @ApiForbiddenResponse({ description: 'Not the explorer of this attempt' })
+  @ApiNotFoundResponse({ description: 'No such attempt' })
+  get(
+    @CurrentUser() user: AuthUser,
+    @Param('id', { schema: uuidSchema }) id: string,
+  ) {
+    return this.attempts.getAttempt(id, user.id);
+  }
+
+  @Post('attempts/:attemptId/objectives/:objectiveId/complete')
+  @HttpCode(200)
   @Authenticated()
-  @ApiOperation({ summary: 'Mark a self-reported objective complete (UC-05.1)' })
+  @ApiOperation({
+    summary: 'Mark a self-reported objective complete (UC-05.1)',
+  })
   @ApiOkResponse({ standardSchema: missionParticipantViewSchema })
   @ApiConflictResponse({
-    description: 'Attempt is not active, expired, or objective requires evidence',
+    description: 'Attempt is not active or objective requires evidence',
   })
-  @ApiForbiddenResponse({ description: 'Not the explorer who owns the attempt' })
+  @ApiGoneResponse({ description: 'The attempt deadline has passed' })
+  @ApiForbiddenResponse({
+    description: 'Not the explorer who owns the attempt',
+  })
   @ApiNotFoundResponse({ description: 'No such attempt or objective' })
   completeObjective(
     @CurrentUser() user: AuthUser,
-    @Param('attemptId', { schema: attemptIdSchema }) attemptId: string,
-    @Param('objectiveId', { schema: objectiveIdSchema }) objectiveId: string,
+    @Param('attemptId', { schema: uuidSchema }) attemptId: string,
+    @Param('objectiveId', { schema: uuidSchema }) objectiveId: string,
   ) {
     return this.attempts.completeObjective(attemptId, objectiveId, user.id);
   }
+
+  @Post('attempts/:id/abandon')
+  @HttpCode(200)
+  @ApiOperation({
+    summary: 'Abandon an attempt for good, with no XP (UC-05.4, A-05)',
+  })
+  @ApiOkResponse({ standardSchema: missionParticipantViewSchema })
+  @ApiForbiddenResponse({ description: 'Not the explorer of this attempt' })
+  @ApiNotFoundResponse({ description: 'No such attempt' })
+  @ApiConflictResponse({ description: 'The attempt is already finished' })
+  @ApiGoneResponse({
+    description: 'The deadline has passed: the attempt is now EXPIRED',
+  })
+  abandon(
+    @CurrentUser() user: AuthUser,
+    @Param('id', { schema: uuidSchema }) id: string,
+  ) {
+    return this.attempts.abandon(id, user.id);
+  }
+}
+
+/** An invalid key is the client's mistake (400), not a server error. */
+function parseIdempotencyKey(raw: string | undefined): string | undefined {
+  if (raw === undefined) return undefined;
+  const parsed = idempotencyKeySchema.safeParse(raw);
+  if (!parsed.success) {
+    throw new BadRequestException({
+      message: 'Validation failed',
+      errors: [
+        {
+          path: 'Idempotency-Key',
+          message: `Must be 1–${MAX_IDEMPOTENCY_KEY_LENGTH} characters`,
+        },
+      ],
+    });
+  }
+  return parsed.data;
 }

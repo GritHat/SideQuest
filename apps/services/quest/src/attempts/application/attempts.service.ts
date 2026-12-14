@@ -123,7 +123,9 @@ export class AttemptsService {
     if (reconciled.status === 'EXPIRED') {
       throw new AttemptExpiredError(reconciled.id);
     }
-    const objective = mission.objectives.find((item) => item.id === objectiveId);
+    const objective = mission.objectives.find(
+      (item) => item.id === objectiveId,
+    );
     if (objective === undefined) {
       throw new ObjectiveNotFoundError(objectiveId);
     }

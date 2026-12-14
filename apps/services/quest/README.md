@@ -47,11 +47,18 @@ The API listens on `http://localhost:3001/api/quests`. In development, Swagger U
 | `POST /missions/:id/publish` | Author | Publish a draft (UC-02.3) |
 | `POST /missions/:id/withdraw` | Author | Withdraw: no new attempts, attempts in progress go on (UC-02.4, RD-08) |
 | `POST /missions/:id/invalidate` | Admin | Invalidate with a reason (UC-01.8, RD-09) |
+| `POST /missions/:id/accept` | User | Accept a published mission: reveals objectives and exact location, starts the timer; optional `Idempotency-Key` (UC-04.1, RNF-07) |
+| `GET /attempts/:id` | Explorer | The attempt with the server-side countdown, `serverNow` and `remainingMs` (UC-04.2, RNF-06) |
+| `POST /attempts/:id/abandon` | Explorer | Abandon for good, no XP (UC-05.4, A-05) |
+| `POST /attempts/:id/objectives/:objectiveId/complete` | Explorer | Idempotently complete a self-reported objective (UC-05.1) |
 
 Who may do what is decided by the mission domain, not by the controller. Errors are problem+json:
 400 malformed id or body, 401 no valid token, 403 not allowed, 404 no such mission (also a
 draft seen by the public), 409 the mission's state does not allow it, 422 a mission rule is
-broken (for example publishing without objectives).
+broken (for example publishing without objectives). For attempts: 409 also when the mission
+cannot be accepted or the caller already has an attempt (the body's `attemptId` and
+`acceptedAt` point to it, A-02), 410 when the deadline has passed (the attempt is now
+`EXPIRED`).
 
 **Authentication.** The service only verifies tokens: it checks identity's ML-DSA-44 access tokens locally against `JWKS_URL` (JWK `AKP`), and requires the `iss`/`aud` values in `JWT_ISSUER`/`JWT_AUDIENCE`. The keys are cached and fetched again when a token has an unknown `kid`. The token comes from the `sq_access` cookie or from an `Authorization: Bearer` header. Every route requires authentication by default unless marked `@Public()`. Identity must be running (or reachable at `JWKS_URL`) for authenticated calls.
 

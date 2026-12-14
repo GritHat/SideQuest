@@ -255,11 +255,14 @@ describe('AttemptsService (R04, UC-04.1 – UC-04.3, RNF-07)', () => {
       progressStatus: 'COMPLETED',
       completedAt: '2026-12-07T10:00:05.000Z',
     });
-    expect((await attempts.findById(accepted.attemptId))?.objectivesProgress[0]).toMatchObject({
+    expect(
+      (await attempts.findById(accepted.attemptId))?.objectivesProgress[0],
+    ).toMatchObject({
       status: 'COMPLETED',
       completedAt: new Date('2026-12-07T10:00:05.000Z'),
     });
 
+    clock.advanceBy(1_000);
     const repeated = await service.completeObjective(
       accepted.attemptId,
       'obj-1',
@@ -284,7 +287,11 @@ describe('AttemptsService (R04, UC-04.1 – UC-04.3, RNF-07)', () => {
       service.completeObjective(accepted.attemptId, 'obj-2', EXPLORER_1),
     ).rejects.toThrow('requires evidence');
     await expect(
-      service.completeObjective(accepted.attemptId, 'missing-objective', EXPLORER_1),
+      service.completeObjective(
+        accepted.attemptId,
+        'missing-objective',
+        EXPLORER_1,
+      ),
     ).rejects.toThrow(ObjectiveNotFoundError);
   });
 
@@ -299,7 +306,9 @@ describe('AttemptsService (R04, UC-04.1 – UC-04.3, RNF-07)', () => {
     await expect(
       service.completeObjective(accepted.attemptId, 'obj-1', EXPLORER_1),
     ).rejects.toThrow(AttemptExpiredError);
-    expect((await attempts.findById(accepted.attemptId))?.status).toBe('EXPIRED');
+    expect((await attempts.findById(accepted.attemptId))?.status).toBe(
+      'EXPIRED',
+    );
   });
 
   it('enforces explorer ownership on getAttempt and abandon (RNF-02)', async () => {

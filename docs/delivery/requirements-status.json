@@ -38,8 +38,8 @@
       "service": "quest",
       "title": "Accettazione e missioni segrete a tempo (UC-04.1)",
       "status": "in_progress",
-      "done": "Dominio puro, ciclo di vita e scadenza RD-06/A-03, AttemptsService, persistenza Prisma (attempts, attempt_objective_progress, accept_idempotency_keys), consultazione autenticata del tentativo GET /attempts/:attemptId con progressi obiettivi",
-      "remaining": "AttemptsController HTTP (accept con Idempotency-Key, GET /attempts/me, abandon), job periodico scadenze A-06, eventi outbox"
+      "done": "Dominio puro, ciclo di vita e scadenza RD-06/A-03, AttemptsService, persistenza Prisma (attempts, attempt_objective_progress, accept_idempotency_keys), eventi outbox (accepted/finished), AttemptsController HTTP (accept con Idempotency-Key, GET /attempts/:id, abandon) e test integrazione API",
+      "remaining": "Endpoint GET /attempts/me, job periodico scadenze A-06"
     },
     {
       "id": "R05",
