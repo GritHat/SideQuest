@@ -434,7 +434,6 @@
         ]
       },
       "get": {
-        "description": "Public catalog with optional filters and limit/offset pagination. Secret timed missions expose only their approximate zone, never objectives or exact location.",
         "operationId": "MissionsController_list",
         "parameters": [
           {
@@ -868,7 +867,6 @@
             "description": "Malformed id or body"
           }
         },
-        "summary": "List and search published missions (UC-03.1 – UC-03.3)",
         "tags": [
           "Missions"
         ]
