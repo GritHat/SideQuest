@@ -4,14 +4,17 @@ import { ID_GENERATOR, type IdGenerator } from '../../common/id-generator.js';
 import type { Mission } from '../../missions/domain/mission.js';
 import {
   AttemptAlreadyExistsError,
+  AttemptExpiredError,
   AttemptNotFoundError,
   ForbiddenAttemptActionError,
   MissionUnavailableError,
+  ObjectiveNotFoundError,
 } from '../domain/attempt.errors.js';
 import type { Attempt } from '../domain/attempt.js';
 import {
   abandonAttempt,
   assertCanReadAttempt,
+  completeObjective as completeObjectiveProgress,
   createAttempt,
   reconcileAttemptExpiration,
 } from '../domain/attempt.lifecycle.js';
@@ -101,6 +104,37 @@ export class AttemptsService {
     const mission = await this.requireMission(attempt.missionId);
     const reconciled = await this.reconcileAndSave(attempt, mission, now);
     return toMissionParticipantView(reconciled, mission, now);
+  }
+
+  /** UC-05.1: completes a self-reported objective and returns current progress. */
+  async completeObjective(
+    attemptId: string,
+    objectiveId: string,
+    actorId: string,
+  ): Promise<MissionParticipantView> {
+    const now = this.clock.now();
+    const attempt = await this.requireAttempt(attemptId);
+    if (attempt.explorerId !== actorId) {
+      throw new ForbiddenAttemptActionError(attempt.id, 'complete objective');
+    }
+
+    const mission = await this.requireMission(attempt.missionId);
+    const reconciled = await this.reconcileAndSave(attempt, mission, now);
+    if (reconciled.status === 'EXPIRED') {
+      throw new AttemptExpiredError(reconciled.id);
+    }
+    const objective = mission.objectives.find((item) => item.id === objectiveId);
+    if (objective === undefined) {
+      throw new ObjectiveNotFoundError(objectiveId);
+    }
+    const completed = completeObjectiveProgress(
+      reconciled,
+      objective,
+      actorId,
+      now,
+    );
+    if (completed !== reconciled) await this.attempts.save(completed);
+    return toMissionParticipantView(completed, mission, now);
   }
 
   /**

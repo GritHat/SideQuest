@@ -6,7 +6,9 @@ export type AttemptErrorCode =
   | 'MISSION_UNAVAILABLE'
   | 'ATTEMPT_ALREADY_EXISTS'
   | 'ATTEMPT_EXPIRED'
-  | 'INVALID_ATTEMPT_TRANSITION';
+  | 'INVALID_ATTEMPT_TRANSITION'
+  | 'OBJECTIVE_NOT_FOUND'
+  | 'OBJECTIVE_REQUIRES_EVIDENCE';
 
 export abstract class AttemptError extends Error {
   abstract readonly code: AttemptErrorCode;
@@ -74,5 +76,21 @@ export class InvalidAttemptTransitionError extends AttemptError {
     super(
       `Attempt "${attemptId}" cannot perform "${action}" from status ${fromStatus}`,
     );
+  }
+}
+
+export class ObjectiveNotFoundError extends AttemptError {
+  readonly code = 'OBJECTIVE_NOT_FOUND' as const;
+
+  constructor(objectiveId: string) {
+    super(`Objective "${objectiveId}" not found in attempt`);
+  }
+}
+
+export class ObjectiveRequiresEvidenceError extends AttemptError {
+  readonly code = 'OBJECTIVE_REQUIRES_EVIDENCE' as const;
+
+  constructor(objectiveId: string) {
+    super(`Objective "${objectiveId}" requires evidence`);
   }
 }
