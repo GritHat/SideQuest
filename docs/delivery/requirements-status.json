@@ -19,18 +19,18 @@
       "area": "Nucleo comune",
       "service": "quest",
       "title": "Creazione, modifica, pubblicazione e ritiro missioni",
-      "status": "in_progress",
-      "done": "Dominio puro, validazione RD-01/A-01, zona approssimativa RD-16, schemi zod, MissionsService, persistenza Prisma/PostGIS",
-      "remaining": "MissionsController HTTP (bozze, publish, withdraw, invalidate admin UC-01.8), test integrazione API, eventi outbox"
+      "status": "done",
+      "done": "Dominio puro, validazione RD-01/A-01, zona approssimativa RD-16, schemi zod, MissionsService, persistenza Prisma/PostGIS, eventi outbox (published/withdrawn), MissionsController HTTP (bozze, manage, publish, withdraw, invalidate admin UC-01.8) e test integrazione API",
+      "remaining": "—"
     },
     {
       "id": "R03",
       "area": "Nucleo comune",
       "service": "quest",
       "title": "Esplorazione, ricerca e anteprima missioni",
-      "status": "todo",
-      "done": "Viste pubbliche zod separate (MissionPublicView) senza segreti",
-      "remaining": "Endpoint GET /missions (catalogo paginato, filtri keyword/categoria/disponibilità) e GET /missions/:id (anteprima e zona approssimativa)"
+      "status": "in_progress",
+      "done": "Viste pubbliche zod separate (MissionPublicView) senza segreti, anteprima pubblica GET /missions/:id (UC-03.4)",
+      "remaining": "Endpoint GET /missions (catalogo paginato, filtri keyword/categoria/disponibilità e vista mappa con zona approssimativa)"
     },
     {
       "id": "R04",

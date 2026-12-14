@@ -8,6 +8,8 @@ import {
 } from '@nestjs/common';
 import type { Request, Response } from 'express';
 
+import { toHttpException } from './domain-errors.js';
+
 export interface ProblemDetails {
   type: string;
   title: string;
@@ -25,10 +27,11 @@ export interface ProblemDetails {
 export class ProblemDetailsFilter implements ExceptionFilter {
   private readonly logger = new Logger(ProblemDetailsFilter.name);
 
-  catch(exception: unknown, host: ArgumentsHost): void {
+  catch(thrown: unknown, host: ArgumentsHost): void {
     if (host.getType() !== 'http') {
-      throw exception;
+      throw thrown;
     }
+    const exception = toHttpException(thrown) ?? thrown;
     const response = host.switchToHttp().getResponse<Response>();
     const request = host.switchToHttp().getRequest<Request>();
 
