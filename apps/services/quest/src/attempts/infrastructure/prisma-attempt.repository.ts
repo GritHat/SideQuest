@@ -9,6 +9,7 @@ import type {
 } from '../application/attempt.repository.js';
 import { AttemptAlreadyExistsError } from '../domain/attempt.errors.js';
 import type { Attempt } from '../domain/attempt.js';
+import { EvidenceAlreadyReviewedError } from '../domain/evidence.errors.js';
 
 type AttemptRow = Prisma.AttemptModel & {
   objectivesProgress: Prisma.AttemptObjectiveProgressModel[];
@@ -86,7 +87,7 @@ export class PrismaAttemptRepository implements AttemptRepository {
 
   async save(
     attempt: Attempt,
-    { events = [], idempotency }: AttemptSaveOptions = {},
+    { events = [], idempotency, evidence, review }: AttemptSaveOptions = {},
   ): Promise<void> {
     try {
       await this.prisma.$transaction(async (tx) => {
@@ -165,6 +166,41 @@ export class PrismaAttemptRepository implements AttemptRepository {
           }));
         }
 
+        if (evidence !== undefined) {
+          await tx.evidence.create({
+            data: {
+              id: evidence.record.id,
+              attemptId: evidence.record.attemptId,
+              objectiveId: evidence.record.objectiveId,
+              format: evidence.record.format,
+              textContent: evidence.record.textContent,
+              mimeType: evidence.record.mimeType,
+              sizeBytes: evidence.record.sizeBytes,
+              submittedAt: evidence.record.submittedAt,
+              ...(evidence.blob !== null
+                ? {
+                    blob: {
+                      create: { data: Uint8Array.from(evidence.blob) },
+                    },
+                  }
+                : {}),
+            },
+          });
+        }
+
+        if (review !== undefined) {
+          await tx.evidenceReview.create({
+            data: {
+              id: review.id,
+              evidenceId: review.evidenceId,
+              reviewerId: review.reviewerId,
+              decision: review.decision,
+              feedback: review.feedback,
+              reviewedAt: review.reviewedAt,
+            },
+          });
+        }
+
         // Same transaction as the change (manifesto §3). A payload that breaks its
         // contract throws here and rolls the whole save back.
         if (events.length > 0) {
@@ -180,6 +216,9 @@ export class PrismaAttemptRepository implements AttemptRepository {
         error instanceof Prisma.PrismaClientKnownRequestError &&
         error.code === 'P2002'
       ) {
+        if (review !== undefined) {
+          throw new EvidenceAlreadyReviewedError(review.evidenceId);
+        }
         // Two concurrent acceptances of the same mission by the same explorer:
         // the unique (mission_id, explorer_id) lets one through (A-02).
         const winner = await this.findByMissionAndExplorer(

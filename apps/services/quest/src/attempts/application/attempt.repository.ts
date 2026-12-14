@@ -1,6 +1,7 @@
 import type { OutboxMessage } from '../../events/outbox-message.js';
 import type { Mission } from '../../missions/domain/mission.js';
 import type { Attempt } from '../domain/attempt.js';
+import type { Evidence, EvidenceReview } from '../domain/evidence.js';
 
 export const ATTEMPT_REPOSITORY = Symbol('ATTEMPT_REPOSITORY');
 export const ACCEPT_IDEMPOTENCY_STORE = Symbol('ACCEPT_IDEMPOTENCY_STORE');
@@ -27,6 +28,11 @@ export interface AttemptRepository {
 export interface AttemptSaveOptions {
   readonly events?: readonly OutboxMessage[];
   readonly idempotency?: AcceptIdempotencyScope;
+  readonly evidence?: {
+    readonly record: Evidence;
+    readonly blob: Uint8Array | null;
+  };
+  readonly review?: EvidenceReview;
 }
 
 export interface AcceptIdempotencyScope {
