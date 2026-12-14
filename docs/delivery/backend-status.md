@@ -7,7 +7,7 @@
 
 ## 1. Avanzamento requisiti
 
-- **Completati:** 3 · **In corso:** 3 · **Da iniziare:** 8 (totale: 14)
+- **Completati:** 4 · **In corso:** 3 · **Da iniziare:** 7 (totale: 14)
 
 | ID | Area | Servizio | Requisito | Stato | Fatto su `development` | Cosa manca |
 |---|---|---|---|---|---|---|
@@ -15,7 +15,7 @@
 | **R02** | Nucleo comune | `quest` | Creazione, modifica, pubblicazione e ritiro missioni | 🟢 Completo | Dominio puro, validazione RD-01/A-01, zona approssimativa RD-16, schemi zod, MissionsService, persistenza Prisma/PostGIS, eventi outbox (published/withdrawn), MissionsController HTTP (bozze, manage, publish, withdraw, invalidate admin UC-01.8) e test integrazione API | — |
 | **R03** | Nucleo comune | `quest` | Esplorazione, ricerca e anteprima missioni | 🟡 In corso | Viste pubbliche zod separate (MissionPublicView) senza segreti, anteprima pubblica GET /missions/:id (UC-03.4) | Endpoint GET /missions (catalogo paginato, filtri keyword/categoria/disponibilità e vista mappa con zona approssimativa) |
 | **R04** | Nucleo comune | `quest` | Accettazione e missioni segrete a tempo (UC-04.1) | 🟡 In corso | Dominio puro, ciclo di vita e scadenza RD-06/A-03, AttemptsService, persistenza Prisma (attempts, attempt_objective_progress, accept_idempotency_keys) | AttemptsController HTTP (accept con Idempotency-Key, GET /attempts/:id, GET /attempts/me, abandon), job periodico scadenze A-06, eventi outbox |
-| **R05** | Nucleo comune | `quest` | Progressi, prove fotografiche e verifica | ⚪ Da iniziare | Stati progresso obiettivi nel modello Attempt | Dominio e service completamento obiettivi, validazione prove (≤ 5 MB + magic bytes), EvidenceStoragePort su bytea, verifica con motivazione RD-07, API HTTP e test |
+| **R05** | Nucleo comune | `quest` | Progressi, prove fotografiche e verifica | 🟢 Completo | Dominio puro e validazione prove (≤ 5 MB + magic bytes JPEG/PNG/WebP), tabelle Prisma evidences/evidence_blobs (bytea)/evidence_reviews dietro EvidenceStoragePort, EvidenceService + evento outbox quest.evidence.reviewed.v1, EvidenceController HTTP (complete, text/image upload, blob streaming autorizzato, review con motivazione RD-07) e test unit/integrazione | — |
 | **R06** | Nucleo comune | `notifications` | Area personale e notifiche in tempo reale | 🟢 Completo | Inbox persistente e idempotente, API elenco/lettura, SSE con Last-Event-ID, JWKS locale, consumer JetStream quest.*, proiezione user_profiles da identity.user.* | — |
 | **R16** | Pacchetto D | `notifications` | Classifiche | ⚪ Da iniziare | Proiezione user_profiles per i nickname | Tabella xp_ledger append-only (con compensazione su invalidazione RD-09), query SQL a finestra per settimana/mese/da sempre in Europe/Rome, parità 1-2-2-4, API pubblica + posizione utente |
 | **R17** | Pacchetto D | `notifications` | Badge e traguardi | ⚪ Da iniziare | — | Tabella badge_awards, motore dichiarativo dei 6 badge RD-11, assegnazione idempotente + notifica, revoca su invalidazione A-17, API catalogo e progresso |
@@ -31,7 +31,7 @@
 | Microservizio | Porta | Prefisso | Endpoint OpenAPI | Modelli Prisma | Migrazioni |
 |---|---:|---|---:|---:|---:|
 | `identity` | 3000 | `/api/identity` | 18 | 5 | 4 |
-| `quest` | 3001 | `/api/quests` | 9 | 6 | 5 |
+| `quest` | 3001 | `/api/quests` | 16 | 9 | 6 |
 | `notifications` | 3002 | `/api/notifications` | 6 | 3 | 2 |
 
 - **Pacchetti workspace (`packages/`):** `@sidequest/contracts`, `@sidequest/messaging`, `@sidequest/tooling`
@@ -66,10 +66,16 @@
 
 ### `apps/services/quest`
 
-**Modelli Prisma (6):** `OutboxEvent`, `Mission`, `MissionObjective`, `Attempt`, `AttemptObjectiveProgress`, `AcceptIdempotencyKey`
+**Modelli Prisma (9):** `OutboxEvent`, `Mission`, `MissionObjective`, `Attempt`, `AttemptObjectiveProgress`, `AcceptIdempotencyKey`, `Evidence`, `EvidenceBlob`, `EvidenceReview`
 
 | Metodo | Path |
 |---|---|
+| `GET` | `/api/quests/attempts/{attemptId}/evidences` |
+| `POST` | `/api/quests/attempts/{attemptId}/objectives/{objectiveId}/complete` |
+| `POST` | `/api/quests/attempts/{attemptId}/objectives/{objectiveId}/evidence/image` |
+| `POST` | `/api/quests/attempts/{attemptId}/objectives/{objectiveId}/evidence/text` |
+| `GET` | `/api/quests/evidences/{evidenceId}/blob` |
+| `POST` | `/api/quests/evidences/{evidenceId}/review` |
 | `GET` | `/api/quests/health` |
 | `POST` | `/api/quests/missions` |
 | `DELETE` | `/api/quests/missions/{id}` |
@@ -79,6 +85,7 @@
 | `GET` | `/api/quests/missions/{id}/manage` |
 | `POST` | `/api/quests/missions/{id}/publish` |
 | `POST` | `/api/quests/missions/{id}/withdraw` |
+| `GET` | `/api/quests/missions/{missionId}/evidences` |
 
 ### `apps/services/notifications`
 

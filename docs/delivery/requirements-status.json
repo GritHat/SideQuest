@@ -46,9 +46,9 @@
       "area": "Nucleo comune",
       "service": "quest",
       "title": "Progressi, prove fotografiche e verifica",
-      "status": "todo",
-      "done": "Stati progresso obiettivi nel modello Attempt",
-      "remaining": "Dominio e service completamento obiettivi, validazione prove (≤ 5 MB + magic bytes), EvidenceStoragePort su bytea, verifica con motivazione RD-07, API HTTP e test"
+      "status": "done",
+      "done": "Dominio puro e validazione prove (≤ 5 MB + magic bytes JPEG/PNG/WebP), tabelle Prisma evidences/evidence_blobs (bytea)/evidence_reviews dietro EvidenceStoragePort, EvidenceService + evento outbox quest.evidence.reviewed.v1, EvidenceController HTTP (complete, text/image upload, blob streaming autorizzato, review con motivazione RD-07) e test unit/integrazione",
+      "remaining": "—"
     },
     {
       "id": "R06",
