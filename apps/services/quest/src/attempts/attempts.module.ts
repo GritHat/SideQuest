@@ -10,9 +10,11 @@ import {
 import { AttemptsService } from './application/attempts.service.js';
 import { PrismaAcceptIdempotencyStore } from './infrastructure/prisma-accept-idempotency.store.js';
 import { PrismaAttemptRepository } from './infrastructure/prisma-attempt.repository.js';
+import { AttemptsController } from './attempts.controller.js';
 
 @Module({
   imports: [MissionsModule],
+  controllers: [AttemptsController],
   providers: [
     AttemptsService,
     { provide: ATTEMPT_REPOSITORY, useClass: PrismaAttemptRepository },
