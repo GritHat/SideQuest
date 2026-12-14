@@ -8,6 +8,7 @@ import {
   ATTEMPT_REPOSITORY,
 } from './application/attempt.repository.js';
 import { AttemptsService } from './application/attempts.service.js';
+import { AttemptExpirationScheduler } from './attempt-expiration.scheduler.js';
 import { PrismaAcceptIdempotencyStore } from './infrastructure/prisma-accept-idempotency.store.js';
 import { PrismaAttemptRepository } from './infrastructure/prisma-attempt.repository.js';
 
@@ -15,6 +16,7 @@ import { PrismaAttemptRepository } from './infrastructure/prisma-attempt.reposit
   imports: [MissionsModule],
   providers: [
     AttemptsService,
+    AttemptExpirationScheduler,
     { provide: ATTEMPT_REPOSITORY, useClass: PrismaAttemptRepository },
     {
       provide: ACCEPT_IDEMPOTENCY_STORE,
