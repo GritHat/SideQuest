@@ -107,6 +107,7 @@ model MissionObjective {
 
   mission    Mission                    @relation(fields: [missionId], references: [id], onDelete: Cascade)
   progresses AttemptObjectiveProgress[]
+  evidences  Evidence[]
 
   @@index([missionId, order])
   @@map("mission_objectives")
@@ -143,6 +144,7 @@ model Attempt {
   mission            Mission                    @relation(fields: [missionId], references: [id], onDelete: Restrict)
   objectivesProgress AttemptObjectiveProgress[]
   idempotencyKeys    AcceptIdempotencyKey[]
+  evidences          Evidence[]
 
   @@unique([missionId, explorerId])
   @@index([explorerId])
@@ -175,4 +177,54 @@ model AcceptIdempotencyKey {
 
   @@id([explorerId, missionId, key])
   @@map("accept_idempotency_keys")
+}
+
+enum EvidenceDecision {
+  APPROVED
+  REJECTED
+}
+
+/// R05 / UC-05.2: evidence submitted for an EVIDENCE_REQUIRED objective.
+/// Multiple rows per (attemptId, objectiveId) are allowed to keep history across rejections.
+model Evidence {
+  id          String         @id @db.Uuid
+  attemptId   String         @map("attempt_id") @db.Uuid
+  objectiveId String         @map("objective_id") @db.Uuid
+  format      EvidenceFormat
+  textContent String?        @map("text_content")
+  mimeType    String?        @map("mime_type")
+  sizeBytes   Int?           @map("size_bytes")
+  submittedAt DateTime       @map("submitted_at") @db.Timestamptz(6)
+
+  attempt   Attempt          @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  objective MissionObjective @relation(fields: [objectiveId], references: [id], onDelete: Restrict)
+  blob      EvidenceBlob?
+  review    EvidenceReview?
+
+  @@index([attemptId, objectiveId])
+  @@map("evidences")
+}
+
+/// ADR-12: raw image bytes stored in Postgres bytea atomically with Evidence metadata.
+model EvidenceBlob {
+  evidenceId String @id @map("evidence_id") @db.Uuid
+  data       Bytes
+
+  evidence Evidence @relation(fields: [evidenceId], references: [id], onDelete: Cascade)
+
+  @@map("evidence_blobs")
+}
+
+/// R05 / UC-05.3 / RD-07: verification decision by mission author or admin.
+model EvidenceReview {
+  id         String           @id @db.Uuid
+  evidenceId String           @unique @map("evidence_id") @db.Uuid
+  reviewerId String           @map("reviewer_id") @db.Uuid
+  decision   EvidenceDecision
+  feedback   String?
+  reviewedAt DateTime         @map("reviewed_at") @db.Timestamptz(6)
+
+  evidence Evidence @relation(fields: [evidenceId], references: [id], onDelete: Cascade)
+
+  @@map("evidence_reviews")
 }
