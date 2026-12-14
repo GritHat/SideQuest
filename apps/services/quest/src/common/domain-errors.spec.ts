@@ -1,6 +1,22 @@
 import { HttpStatus } from '@nestjs/common';
 
 import {
+  AttemptExpiredError,
+  AttemptNotFoundError,
+  ForbiddenAttemptActionError,
+  InvalidAttemptTransitionError,
+} from '../attempts/domain/attempt.errors.js';
+import {
+  EvidenceAlreadyReviewedError,
+  EvidenceFileTooLargeError,
+  EvidenceNotFoundError,
+  EvidenceRequiredError,
+  InvalidEvidenceContentError,
+  ObjectiveNotFoundError,
+  ReviewFeedbackRequiredError,
+  UnsupportedEvidenceMediaTypeError,
+} from '../attempts/domain/evidence.errors.js';
+import {
   ForbiddenMissionActionError,
   InvalidMissionTransitionError,
   MissionNotEditableError,
@@ -17,6 +33,27 @@ describe('toHttpException', () => {
     [
       new InvalidMissionTransitionError('m-1', 'DRAFT', 'withdraw'),
       HttpStatus.CONFLICT,
+    ],
+    [new AttemptNotFoundError('a-1'), HttpStatus.NOT_FOUND],
+    [new ForbiddenAttemptActionError('a-1', 'review'), HttpStatus.FORBIDDEN],
+    [new AttemptExpiredError('a-1'), HttpStatus.GONE],
+    [
+      new InvalidAttemptTransitionError('a-1', 'SUCCEEDED', 'abandon'),
+      HttpStatus.CONFLICT,
+    ],
+    [new ObjectiveNotFoundError('a-1', 'o-1'), HttpStatus.NOT_FOUND],
+    [new EvidenceNotFoundError('e-1'), HttpStatus.NOT_FOUND],
+    [new EvidenceRequiredError('a-1', 'o-1'), HttpStatus.CONFLICT],
+    [new EvidenceAlreadyReviewedError('e-1'), HttpStatus.CONFLICT],
+    [new InvalidEvidenceContentError('empty'), HttpStatus.UNPROCESSABLE_ENTITY],
+    [new ReviewFeedbackRequiredError('e-1'), HttpStatus.UNPROCESSABLE_ENTITY],
+    [
+      new EvidenceFileTooLargeError(6_000_000, 5_242_880),
+      HttpStatus.PAYLOAD_TOO_LARGE,
+    ],
+    [
+      new UnsupportedEvidenceMediaTypeError('bad magic'),
+      HttpStatus.UNSUPPORTED_MEDIA_TYPE,
     ],
   ])('maps %s to %i', (error, status) => {
     const http = toHttpException(error);
