@@ -1,6 +1,7 @@
 import {
   questAttemptAcceptedV1,
   questAttemptFinishedV1,
+  questEvidenceReviewedV1,
 } from '@sidequest/contracts';
 
 import {
@@ -12,7 +13,16 @@ import {
   createAttempt,
   reconcileAttemptExpiration,
 } from '../domain/attempt.lifecycle.js';
-import { attemptAccepted, attemptFinished } from './attempt-events.js';
+import {
+  completeObjective,
+  reviewEvidence,
+  submitEvidence,
+} from '../domain/evidence.lifecycle.js';
+import {
+  attemptAccepted,
+  attemptFinished,
+  evidenceReviewed,
+} from './attempt-events.js';
 
 const AUTHOR = '0193a7c0-0000-7000-8000-000000000001';
 const EXPLORER = '0193a7c0-0000-7000-8000-000000000002';
@@ -107,5 +117,108 @@ describe('attempt events', () => {
 
   it('refuses an attempt that is not finished', () => {
     expect(() => attemptFinished(attempt, mission)).toThrow(/is not finished/);
+  });
+
+  it('builds a SUCCEEDED finished event with mission XP and an evidenceReviewed event matching v1 contracts', () => {
+    const tDone = new Date('2026-12-07T10:04:00.000Z');
+    const succeeded = completeObjective(
+      {
+        attempt,
+        mission,
+        objectiveId: mission.objectives[0].id,
+        actorId: EXPLORER,
+      },
+      tDone,
+    );
+    const finishedEvent = attemptFinished(succeeded, mission);
+    expect(
+      questAttemptFinishedV1.payload.parse(finishedEvent.payload),
+    ).toMatchObject({
+      outcome: 'SUCCEEDED',
+      xp: 200,
+      durationMs: 4 * 60_000,
+    });
+
+    const photoMission = publishMission(
+      createDraftMission(
+        {
+          id: '0193a7c0-0000-7000-8000-000000000006',
+          authorId: AUTHOR,
+          title: 'Photo Quest',
+          presentation: 'Take a photo',
+          category: 'URBAN',
+          difficulty: 'EASY',
+          mode: 'ORDINARY',
+          objectives: [
+            {
+              id: '0193a7c0-0000-7000-8000-000000000007',
+              order: 1,
+              title: 'SECRET_PHOTO_OBJ',
+              description: 'Snap the door',
+              kind: 'EVIDENCE_REQUIRED',
+              evidenceFormat: 'TEXT',
+            },
+          ],
+        },
+        T0,
+      ),
+      AUTHOR,
+      T0,
+    );
+    const photoAttempt = createAttempt(
+      {
+        id: '0193a7c0-0000-7000-8000-000000000008',
+        mission: photoMission,
+        explorerId: EXPLORER,
+      },
+      T0,
+    );
+    const submitted = submitEvidence(
+      {
+        attempt: photoAttempt,
+        mission: photoMission,
+        objectiveId: photoMission.objectives[0].id,
+        actorId: EXPLORER,
+        evidenceId: '0193a7c0-0000-7000-8000-000000000009',
+        payload: { format: 'TEXT', text: 'SECRET_EVIDENCE_TEXT' },
+      },
+      new Date('2026-12-07T10:02:00.000Z'),
+    );
+    const reviewed = reviewEvidence(
+      {
+        attempt: submitted.attempt,
+        mission: photoMission,
+        evidence: submitted.evidence,
+        existingReview: null,
+        reviewerId: AUTHOR,
+        reviewerRoles: ['user'],
+        reviewId: '0193a7c0-0000-7000-8000-000000000010',
+        decision: 'REJECTED',
+        feedback: 'Needs more detail',
+      },
+      new Date('2026-12-07T10:05:00.000Z'),
+    );
+
+    const reviewEvent = evidenceReviewed(
+      reviewed.attempt,
+      photoMission,
+      submitted.evidence,
+      reviewed.review,
+    );
+    expect(questEvidenceReviewedV1.payload.parse(reviewEvent.payload)).toEqual({
+      evidenceId: submitted.evidence.id,
+      attemptId: photoAttempt.id,
+      missionId: photoMission.id,
+      missionTitle: 'Photo Quest',
+      objectiveId: photoMission.objectives[0].id,
+      explorerId: EXPLORER,
+      reviewerId: AUTHOR,
+      decision: 'REJECTED',
+      feedback: 'Needs more detail',
+      reviewedAt: '2026-12-07T10:05:00.000Z',
+    });
+    const json = JSON.stringify(reviewEvent.payload);
+    expect(json).not.toContain('SECRET_PHOTO_OBJ');
+    expect(json).not.toContain('SECRET_EVIDENCE_TEXT');
   });
 });
