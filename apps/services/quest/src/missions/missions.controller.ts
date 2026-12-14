@@ -8,6 +8,7 @@ import {
   Param,
   Patch,
   Post,
+  Query,
 } from '@nestjs/common';
 import { CurrentUser, Public } from '@nestjs/authentication';
 import {
@@ -33,7 +34,10 @@ import {
   createMissionInputSchema,
   type InvalidateMissionInputDto,
   invalidateMissionInputSchema,
+  type ListMissionsQueryDto,
+  listMissionsQuerySchema,
   missionAuthorViewSchema,
+  missionPublicPageSchema,
   missionPublicViewSchema,
   type UpdateMissionInputDto,
   updateMissionInputSchema,
@@ -75,6 +79,15 @@ export class MissionsController {
     @Body({ schema: createMissionInputSchema }) input: CreateMissionInputDto,
   ) {
     return this.missions.createDraft(user.id, input);
+  }
+
+  @Public()
+  @Get()
+  @ApiOkResponse({ standardSchema: missionPublicPageSchema })
+  list(
+    @Query({ schema: listMissionsQuerySchema }) query: ListMissionsQueryDto,
+  ) {
+    return this.missions.listPublished(query);
   }
 
   @Public()
