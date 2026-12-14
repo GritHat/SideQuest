@@ -28,9 +28,9 @@
       "area": "Nucleo comune",
       "service": "quest",
       "title": "Esplorazione, ricerca e anteprima missioni",
-      "status": "in_progress",
-      "done": "Viste pubbliche zod separate (MissionPublicView) senza segreti, anteprima pubblica GET /missions/:id (UC-03.4)",
-      "remaining": "Endpoint GET /missions (catalogo paginato, filtri keyword/categoria/disponibilità e vista mappa con zona approssimativa)"
+      "status": "done",
+      "done": "Viste pubbliche zod separate (MissionPublicView) senza segreti, anteprima pubblica GET /missions/:id (UC-03.4), catalogo pubblico paginato GET /missions con filtri keyword/categoria/disponibilità/modalità/difficoltà/hasLocation per elenco e mappa con zona approssimativa (UC-03.1 – UC-03.3)",
+      "remaining": "—"
     },
     {
       "id": "R04",
