@@ -17,6 +17,8 @@ export interface ProblemDetails {
   detail?: string;
   instance?: string;
   errors?: { path: string; message: string }[];
+  /** RFC 9457 extension members, e.g. the existing attemptId on a 409. */
+  [extension: string]: unknown;
 }
 
 /**
@@ -56,20 +58,19 @@ export class ProblemDetailsFilter implements ExceptionFilter {
   }
 }
 
-function describe(
-  body: string | object,
-): Pick<ProblemDetails, 'detail' | 'errors'> {
+function describe(body: string | object): Partial<ProblemDetails> {
   if (typeof body === 'string') {
     return { detail: body };
   }
-  const { message, errors } = body as {
+  const { message, errors, extensions } = body as {
     message?: unknown;
     errors?: ProblemDetails['errors'];
+    extensions?: Record<string, unknown>;
   };
   const detail = Array.isArray(message)
     ? message.join('; ')
     : typeof message === 'string'
       ? message
       : undefined;
-  return { detail, ...(errors ? { errors } : {}) };
+  return { ...extensions, detail, ...(errors ? { errors } : {}) };
 }
