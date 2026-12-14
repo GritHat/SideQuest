@@ -15,7 +15,7 @@ export class AttemptExpirationScheduler
 {
   private readonly logger = new Logger(AttemptExpirationScheduler.name);
   private interval: NodeJS.Timeout | undefined;
-  private sweepRunning = false;
+  private activeSweep: Promise<void> | undefined;
 
   constructor(private readonly attempts: AttemptsService) {}
 
@@ -25,17 +25,24 @@ export class AttemptExpirationScheduler
     this.interval.unref();
   }
 
-  onApplicationShutdown(): void {
+  async onApplicationShutdown(): Promise<void> {
     if (this.interval !== undefined) {
       clearInterval(this.interval);
       this.interval = undefined;
     }
+    await this.activeSweep;
   }
 
-  private async sweep(): Promise<void> {
-    if (this.sweepRunning) return;
-    this.sweepRunning = true;
+  private sweep(): Promise<void> {
+    if (this.activeSweep !== undefined) return this.activeSweep;
 
+    this.activeSweep = this.runSweep().finally(() => {
+      this.activeSweep = undefined;
+    });
+    return this.activeSweep;
+  }
+
+  private async runSweep(): Promise<void> {
     try {
       const { expiredAttemptIds } =
         await this.attempts.expireOverdueAttempts();
@@ -47,8 +54,6 @@ export class AttemptExpirationScheduler
         'Failed to expire overdue attempts',
         error instanceof Error ? error.stack : String(error),
       );
-    } finally {
-      this.sweepRunning = false;
     }
   }
 }

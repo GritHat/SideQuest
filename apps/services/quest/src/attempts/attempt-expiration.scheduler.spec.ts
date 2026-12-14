@@ -27,6 +27,54 @@ describe('AttemptExpirationScheduler', () => {
     expect(expireOverdueAttempts).toHaveBeenCalledTimes(2);
   });
 
+  it('handles a sweep error and resumes on the next interval', async () => {
+    vi.useFakeTimers();
+    const expireOverdueAttempts = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('database unavailable'))
+      .mockResolvedValue({ expiredAttemptIds: [] });
+    const scheduler = new AttemptExpirationScheduler({
+      expireOverdueAttempts,
+    } as unknown as AttemptsService);
+
+    scheduler.onApplicationBootstrap();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(expireOverdueAttempts).toHaveBeenCalledTimes(1);
+
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(expireOverdueAttempts).toHaveBeenCalledTimes(2);
+
+    await scheduler.onApplicationShutdown();
+  });
+
+  it('waits for an active sweep during shutdown', async () => {
+    vi.useFakeTimers();
+    let finishSweep!: (value: { expiredAttemptIds: string[] }) => void;
+    const expireOverdueAttempts = vi.fn(
+      () =>
+        new Promise<{ expiredAttemptIds: string[] }>((resolve) => {
+          finishSweep = resolve;
+        }),
+    );
+    const scheduler = new AttemptExpirationScheduler({
+      expireOverdueAttempts,
+    } as unknown as AttemptsService);
+
+    scheduler.onApplicationBootstrap();
+    await vi.advanceTimersByTimeAsync(0);
+
+    let shutdownResolved = false;
+    const shutdown = scheduler.onApplicationShutdown().then(() => {
+      shutdownResolved = true;
+    });
+    await Promise.resolve();
+    expect(shutdownResolved).toBe(false);
+
+    finishSweep({ expiredAttemptIds: [] });
+    await shutdown;
+    expect(shutdownResolved).toBe(true);
+  });
+
   it('does not start a second sweep while one is still running', async () => {
     vi.useFakeTimers();
     let finishSweep!: (value: { expiredAttemptIds: string[] }) => void;
