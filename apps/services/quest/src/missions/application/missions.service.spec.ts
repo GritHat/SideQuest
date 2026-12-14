@@ -223,3 +223,255 @@ describe('MissionsService (R02 use cases)', () => {
     ]);
   });
 });
+
+describe('MissionsService.listPublished (R03)', () => {
+  function createDiscoveryFixture() {
+    let counter = 0;
+    const repository = new InMemoryMissionRepository();
+    const clock = new FakeClock('2026-12-07T10:00:00.000Z');
+    const ids = { next: () => `id-${++counter}` };
+    const service = new MissionsService(repository, clock, ids, FIXED_OFFSET);
+    return { clock, service };
+  }
+
+  const baseObjective = {
+    order: 1,
+    title: 'SECRET_OBJECTIVE_KEYWORD',
+    description: 'Do the task',
+    kind: 'SELF_REPORTED' as const,
+    evidenceFormat: null,
+  };
+
+  it('lists only PUBLISHED missions without leaking secret objectives or exact location', async () => {
+    const { clock, service } = createDiscoveryFixture();
+
+    const draft = await service.createDraft(AUTHOR_ID, {
+      title: 'Unpublished Draft',
+      presentation: 'Draft only',
+      category: 'URBAN',
+      difficulty: 'EASY',
+      mode: 'ORDINARY',
+      objectives: [baseObjective],
+    });
+    const secret = await service.createDraft(AUTHOR_ID, {
+      title: 'Secret Castle',
+      presentation: 'Find the hidden tower',
+      category: 'MYSTERY',
+      difficulty: 'HARD',
+      mode: 'SECRET_TIMED',
+      durationMinutes: 45,
+      location: BOLOGNA,
+      objectives: [baseObjective],
+    });
+    const withdrawn = await service.createDraft(AUTHOR_ID, {
+      title: 'Withdrawn Walk',
+      presentation: 'No longer active',
+      category: 'URBAN',
+      difficulty: 'EASY',
+      mode: 'ORDINARY',
+      objectives: [baseObjective],
+    });
+    const invalidated = await service.createDraft(AUTHOR_ID, {
+      title: 'Invalidated Mission',
+      presentation: 'Removed by admin',
+      category: 'URBAN',
+      difficulty: 'EASY',
+      mode: 'ORDINARY',
+      objectives: [baseObjective],
+    });
+
+    await service.publish(secret.id, AUTHOR_ID);
+    clock.advanceBy(1_000);
+    await service.publish(withdrawn.id, AUTHOR_ID);
+    await service.withdraw(withdrawn.id, AUTHOR_ID);
+    clock.advanceBy(1_000);
+    await service.publish(invalidated.id, AUTHOR_ID);
+    await service.invalidate(invalidated.id, ['admin'], 'Invalid');
+
+    const page = await service.listPublished({
+      availability: 'ALL',
+      limit: 20,
+      offset: 0,
+    });
+
+    expect(page.total).toBe(1);
+    expect(page.items).toHaveLength(1);
+    expect(page.items[0].id).toBe(secret.id);
+    expect(page.items[0].id).not.toBe(draft.id);
+    expect(page.items[0]).not.toHaveProperty('objectives');
+    expect(page.items[0]).not.toHaveProperty('location');
+    if (page.items[0].mode === 'SECRET_TIMED') {
+      expect(page.items[0].approximateZone).not.toBeNull();
+    }
+  });
+
+  it('filters by q (without matching secret objectives), category, mode, difficulty and hasLocation', async () => {
+    const { clock, service } = createDiscoveryFixture();
+
+    const secretLocated = await service.createDraft(AUTHOR_ID, {
+      title: 'Torino Mystery',
+      presentation: 'Walk through the ancient arches',
+      category: 'MYSTERY',
+      difficulty: 'HARD',
+      mode: 'SECRET_TIMED',
+      durationMinutes: 30,
+      location: BOLOGNA,
+      objectives: [baseObjective],
+    });
+    const ordinaryNoLocation = await service.createDraft(AUTHOR_ID, {
+      title: 'Home Puzzle',
+      presentation: 'Solve from your desk',
+      category: 'LOGIC',
+      difficulty: 'EASY',
+      mode: 'ORDINARY',
+      objectives: [baseObjective],
+    });
+
+    await service.publish(secretLocated.id, AUTHOR_ID);
+    clock.advanceBy(1_000);
+    await service.publish(ordinaryNoLocation.id, AUTHOR_ID);
+
+    // Keyword matches title/presentation case-insensitively, never secret objectives (RNF-03).
+    const byTitle = await service.listPublished({
+      q: 'torino',
+      availability: 'ALL',
+      limit: 20,
+      offset: 0,
+    });
+    expect(byTitle.items.map((m) => m.id)).toEqual([secretLocated.id]);
+
+    const bySecretObjective = await service.listPublished({
+      q: 'SECRET_OBJECTIVE_KEYWORD',
+      availability: 'ALL',
+      limit: 20,
+      offset: 0,
+    });
+    expect(bySecretObjective.total).toBe(0);
+
+    const byFilters = await service.listPublished({
+      category: 'mystery',
+      mode: 'SECRET_TIMED',
+      difficulty: 'HARD',
+      hasLocation: true,
+      availability: 'ALL',
+      limit: 20,
+      offset: 0,
+    });
+    expect(byFilters.items.map((m) => m.id)).toEqual([secretLocated.id]);
+
+    const withoutLocation = await service.listPublished({
+      hasLocation: false,
+      availability: 'ALL',
+      limit: 20,
+      offset: 0,
+    });
+    expect(withoutLocation.items.map((m) => m.id)).toEqual([
+      ordinaryNoLocation.id,
+    ]);
+  });
+
+  it('filters by availability window respecting A-03 boundary (t = endsAt is ENDED)', async () => {
+    const { service } = createDiscoveryFixture();
+
+    // clock is at 2026-12-07T10:00:00.000Z
+    const availableNow = await service.createDraft(AUTHOR_ID, {
+      title: 'Starts exactly now',
+      presentation: 'Open now',
+      category: 'URBAN',
+      difficulty: 'EASY',
+      mode: 'ORDINARY',
+      availabilityWindow: {
+        startsAt: '2026-12-07T10:00:00.000Z',
+        endsAt: '2026-12-07T12:00:00.000Z',
+      },
+      objectives: [baseObjective],
+    });
+    const endedAtBoundary = await service.createDraft(AUTHOR_ID, {
+      title: 'Ends exactly now',
+      presentation: 'Closed at boundary',
+      category: 'URBAN',
+      difficulty: 'EASY',
+      mode: 'ORDINARY',
+      availabilityWindow: {
+        startsAt: '2026-12-07T08:00:00.000Z',
+        endsAt: '2026-12-07T10:00:00.000Z',
+      },
+      objectives: [baseObjective],
+    });
+    const upcoming = await service.createDraft(AUTHOR_ID, {
+      title: 'Starts later',
+      presentation: 'Future mission',
+      category: 'URBAN',
+      difficulty: 'EASY',
+      mode: 'ORDINARY',
+      availabilityWindow: {
+        startsAt: '2026-12-07T10:00:01.000Z',
+        endsAt: null,
+      },
+      objectives: [baseObjective],
+    });
+
+    await service.publish(availableNow.id, AUTHOR_ID);
+    await service.publish(endedAtBoundary.id, AUTHOR_ID);
+    await service.publish(upcoming.id, AUTHOR_ID);
+
+    const available = await service.listPublished({
+      availability: 'AVAILABLE',
+      limit: 20,
+      offset: 0,
+    });
+    expect(available.items.map((m) => m.id)).toEqual([availableNow.id]);
+
+    const ended = await service.listPublished({
+      availability: 'ENDED',
+      limit: 20,
+      offset: 0,
+    });
+    expect(ended.items.map((m) => m.id)).toEqual([endedAtBoundary.id]);
+
+    const future = await service.listPublished({
+      availability: 'UPCOMING',
+      limit: 20,
+      offset: 0,
+    });
+    expect(future.items.map((m) => m.id)).toEqual([upcoming.id]);
+  });
+
+  it('paginates newest-published first with limit and offset while preserving total', async () => {
+    const { clock, service } = createDiscoveryFixture();
+    const publishedIds: string[] = [];
+
+    for (let i = 1; i <= 3; i++) {
+      const m = await service.createDraft(AUTHOR_ID, {
+        title: `Mission ${i}`,
+        presentation: `Desc ${i}`,
+        category: 'URBAN',
+        difficulty: 'EASY',
+        mode: 'ORDINARY',
+        objectives: [baseObjective],
+      });
+      clock.advanceBy(1_000);
+      await service.publish(m.id, AUTHOR_ID);
+      publishedIds.push(m.id);
+    }
+
+    const firstPage = await service.listPublished({
+      availability: 'ALL',
+      limit: 2,
+      offset: 0,
+    });
+    expect(firstPage.total).toBe(3);
+    expect(firstPage.items.map((m) => m.id)).toEqual([
+      publishedIds[2],
+      publishedIds[1],
+    ]);
+
+    const secondPage = await service.listPublished({
+      availability: 'ALL',
+      limit: 2,
+      offset: 2,
+    });
+    expect(secondPage.total).toBe(3);
+    expect(secondPage.items.map((m) => m.id)).toEqual([publishedIds[0]]);
+  });
+});
