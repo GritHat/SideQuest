@@ -31,7 +31,7 @@
 | Microservizio | Porta | Prefisso | Endpoint OpenAPI | Modelli Prisma | Migrazioni |
 |---|---:|---|---:|---:|---:|
 | `identity` | 3000 | `/api/identity` | 18 | 5 | 4 |
-| `quest` | 3001 | `/api/quests` | 13 | 6 | 6 |
+| `quest` | 3001 | `/api/quests` | 13 | 6 | 5 |
 | `notifications` | 3002 | `/api/notifications` | 6 | 3 | 2 |
 
 - **Pacchetti workspace (`packages/`):** `@sidequest/contracts`, `@sidequest/messaging`, `@sidequest/tooling`
