@@ -23,6 +23,8 @@ import type {
   Objective,
 } from '../domain/mission.types.js';
 import {
+  ListMissionsQueryDto,
+  MissionPublicPage,
   toMissionAuthorView,
   toMissionPublicView,
   type CreateMissionInputDto,
@@ -179,6 +181,17 @@ export class MissionsService {
     const mission = await this.requireMission(missionId);
     assertCanReadForAuthor(mission, actorId, actorRoles);
     return toMissionAuthorView(mission);
+  }
+
+  async listPublished(query: ListMissionsQueryDto): Promise<MissionPublicPage> {
+    const published = await this.repository.findPublished(
+      query,
+      this.clock.now(),
+    );
+    return {
+      items: published.items.map(toMissionPublicView),
+      total: published.total,
+    };
   }
 
   private async requireMission(missionId: string): Promise<Mission> {
