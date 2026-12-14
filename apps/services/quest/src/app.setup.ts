@@ -6,6 +6,8 @@ import { ConfigService } from '@nestjs/config';
 import type { NestApplicationOptions } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 
+import { MAX_EVIDENCE_FILE_BYTES } from './attempts/domain/evidence.js';
+
 export const API_PREFIX = 'api/quests';
 
 /** Options for NestFactory.create / createNestApplication: built-in cookie parsing. */
@@ -26,6 +28,10 @@ export function configureApp(
   });
   app.useSecurityHeaders();
   app.enableShutdownHooks();
+  app.useBodyParser('raw', {
+    type: ['image/*', 'application/octet-stream'],
+    limit: MAX_EVIDENCE_FILE_BYTES,
+  });
   app.setGlobalPrefix(API_PREFIX);
   app.useGlobalPipes(
     new StandardSchemaValidationPipe({
