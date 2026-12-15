@@ -140,8 +140,10 @@ describe('Missions Discovery API (GET /api/quests/missions)', () => {
         radiusMeters: 300,
       },
     });
+    expect(secretRes.body.items[0]).not.toHaveProperty('authorId');
     expect(secretRes.body.items[0]).not.toHaveProperty('objectives');
     expect(secretRes.body.items[0]).not.toHaveProperty('location');
+    expect(JSON.stringify(secretRes.body)).not.toContain(author);
     expect(JSON.stringify(secretRes.body)).not.toContain('SECRET_CLUE_XYZ');
     expect(JSON.stringify(secretRes.body)).not.toContain('45.0703');
 
@@ -176,6 +178,7 @@ describe('Missions Discovery API (GET /api/quests/missions)', () => {
     expect(notLocated.body.items.map((m: { id: string }) => m.id)).toEqual([
       ordinaryNoLocId,
     ]);
+    expect(notLocated.body.items[0]).not.toHaveProperty('authorId');
 
     // Draft and withdrawn never appear.
     const allUrban = await http()

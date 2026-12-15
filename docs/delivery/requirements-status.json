@@ -29,7 +29,7 @@
       "service": "quest",
       "title": "Esplorazione, ricerca e anteprima missioni",
       "status": "done",
-      "done": "Viste pubbliche zod separate (MissionPublicView) senza segreti, anteprima pubblica GET /missions/:id (UC-03.4), catalogo pubblico paginato GET /missions con filtri keyword/categoria/disponibilità/modalità/difficoltà/hasLocation per elenco e mappa con zona approssimativa (UC-03.1 – UC-03.3)",
+      "done": "Viste pubbliche zod separate (MissionPublicView) senza segreti né authorId (A-07), anteprima pubblica GET /missions/:id (UC-03.4), catalogo pubblico paginato GET /missions con filtri keyword/categoria/disponibilità/modalità/difficoltà/hasLocation per elenco e mappa con zona approssimativa (UC-03.1 – UC-03.3)",
       "remaining": "—"
     },
     {

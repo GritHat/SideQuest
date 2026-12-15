@@ -61,12 +61,14 @@ describe('mission.schemas (RNF-03 / A-22)', () => {
 
     expect(view.mode).toBe('SECRET_TIMED');
     expect(view.objectivesCount).toBe(1);
+    expect('authorId' in view).toBe(false);
     expect('objectives' in view).toBe(false);
     expect('location' in view).toBe(false);
     if (view.mode === 'SECRET_TIMED') {
       expect(view.approximateZone?.radiusMeters).toBe(300);
     }
 
+    expect(serialized).not.toContain('author-1');
     expect(serialized).not.toContain('SECRET_OBJECTIVE_ALPHA');
     expect(serialized).not.toContain('Palazzo dAccursio');
     expect(serialized).not.toContain(String(EXACT_LOCATION.lat));
@@ -101,6 +103,8 @@ describe('mission.schemas (RNF-03 / A-22)', () => {
 
     const view = toMissionPublicView(mission);
     expect(view.mode).toBe('ORDINARY');
+    expect('authorId' in view).toBe(false);
+    expect(JSON.stringify(view)).not.toContain('author-1');
     if (view.mode === 'ORDINARY') {
       expect(view.location).toEqual(EXACT_LOCATION);
       expect(view.objectives).toHaveLength(1);
@@ -112,6 +116,7 @@ describe('mission.schemas (RNF-03 / A-22)', () => {
     const mission = makeSecretPublishedMission();
     const authorView = toMissionAuthorView(mission);
 
+    expect(authorView.authorId).toBe('author-1');
     expect(authorView.location).toEqual(EXACT_LOCATION);
     expect(authorView.approximateZone?.radiusMeters).toBe(300);
     expect(authorView.objectives).toHaveLength(1);

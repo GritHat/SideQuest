@@ -549,9 +549,6 @@
                               "id": {
                                 "type": "string"
                               },
-                              "authorId": {
-                                "type": "string"
-                              },
                               "status": {
                                 "type": "string",
                                 "enum": [
@@ -697,7 +694,6 @@
                             },
                             "required": [
                               "id",
-                              "authorId",
                               "status",
                               "title",
                               "presentation",
@@ -718,9 +714,6 @@
                             "type": "object",
                             "properties": {
                               "id": {
-                                "type": "string"
-                              },
-                              "authorId": {
                                 "type": "string"
                               },
                               "status": {
@@ -829,7 +822,6 @@
                             },
                             "required": [
                               "id",
-                              "authorId",
                               "status",
                               "title",
                               "presentation",
@@ -899,9 +891,6 @@
                       "type": "object",
                       "properties": {
                         "id": {
-                          "type": "string"
-                        },
-                        "authorId": {
                           "type": "string"
                         },
                         "status": {
@@ -1049,7 +1038,6 @@
                       },
                       "required": [
                         "id",
-                        "authorId",
                         "status",
                         "title",
                         "presentation",
@@ -1070,9 +1058,6 @@
                       "type": "object",
                       "properties": {
                         "id": {
-                          "type": "string"
-                        },
-                        "authorId": {
                           "type": "string"
                         },
                         "status": {
@@ -1181,7 +1166,6 @@
                       },
                       "required": [
                         "id",
-                        "authorId",
                         "status",
                         "title",
                         "presentation",

@@ -107,7 +107,6 @@ export type InvalidateMissionInputDto = z.infer<
 
 const publicBaseFields = {
   id: z.string(),
-  authorId: z.string(),
   status: z.enum(MISSION_STATUSES),
   title: z.string(),
   presentation: z.string(),
@@ -173,7 +172,6 @@ function serializeWindow(mission: Mission) {
 export function toMissionPublicView(mission: Mission): MissionPublicView {
   const base = {
     id: mission.id,
-    authorId: mission.authorId,
     status: mission.status,
     title: mission.title,
     presentation: mission.presentation,

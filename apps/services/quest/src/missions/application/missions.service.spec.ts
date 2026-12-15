@@ -68,6 +68,8 @@ describe('MissionsService (R02 use cases)', () => {
     const preview = await service.getPreview(draft.id);
     expect(preview.mode).toBe('SECRET_TIMED');
     expect(preview.objectivesCount).toBe(1);
+    expect(preview).not.toHaveProperty('authorId');
+    expect(JSON.stringify(preview)).not.toContain(AUTHOR_ID);
     expect(JSON.stringify(preview)).not.toContain('HIDDEN_CLUE_TITLE');
     expect(JSON.stringify(preview)).not.toContain(String(BOLOGNA.lat));
   });
@@ -298,8 +300,10 @@ describe('MissionsService.listPublished (R03)', () => {
     expect(page.items).toHaveLength(1);
     expect(page.items[0].id).toBe(secret.id);
     expect(page.items[0].id).not.toBe(draft.id);
+    expect(page.items[0]).not.toHaveProperty('authorId');
     expect(page.items[0]).not.toHaveProperty('objectives');
     expect(page.items[0]).not.toHaveProperty('location');
+    expect(JSON.stringify(page.items[0])).not.toContain(AUTHOR_ID);
     if (page.items[0].mode === 'SECRET_TIMED') {
       expect(page.items[0].approximateZone).not.toBeNull();
     }
