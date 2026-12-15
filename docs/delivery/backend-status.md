@@ -14,7 +14,7 @@
 | **R01** | Nucleo comune | `identity` | Account, accesso, profilo e amministrazione | 🟢 Completo | Auth completa (Argon2id, refresh rotation, verifica email, password reset), ML-DSA-44 JWKS (ADR-20), profilo GET/PATCH/DELETE /me, gestione admin utenti (UC-01.7), outbox identity.user.* verso NATS, seed demo | — |
 | **R02** | Nucleo comune | `quest` | Creazione, modifica, pubblicazione e ritiro missioni | 🟢 Completo | Dominio puro, validazione RD-01/A-01, zona approssimativa RD-16, schemi zod, MissionsService, persistenza Prisma/PostGIS, eventi outbox (published/withdrawn), MissionsController HTTP (bozze, manage, publish, withdraw, invalidate admin UC-01.8) e test integrazione API | — |
 | **R03** | Nucleo comune | `quest` | Esplorazione, ricerca e anteprima missioni | 🟢 Completo | Viste pubbliche zod separate (MissionPublicView) senza segreti, anteprima pubblica GET /missions/:id (UC-03.4), catalogo pubblico paginato GET /missions con filtri keyword/categoria/disponibilità/modalità/difficoltà/hasLocation per elenco e mappa con zona approssimativa (UC-03.1 – UC-03.3) | — |
-| **R04** | Nucleo comune | `quest` | Accettazione e missioni segrete a tempo (UC-04.1) | 🟡 In corso | Dominio puro, ciclo di vita e scadenza RD-06/A-03, AttemptsService, persistenza Prisma (attempts, attempt_objective_progress, accept_idempotency_keys) | AttemptsController HTTP (accept con Idempotency-Key, GET /attempts/:id, GET /attempts/me, abandon), job periodico scadenze A-06, eventi outbox |
+| **R04** | Nucleo comune | `quest` | Accettazione e missioni segrete a tempo (UC-04.1) | 🟡 In corso | Dominio puro, ciclo di vita e scadenza RD-06/A-03, AttemptsService, persistenza Prisma (attempts, attempt_objective_progress, accept_idempotency_keys), eventi outbox (accepted/finished), AttemptsController HTTP (accept con Idempotency-Key, GET /attempts/:id, abandon) e test integrazione API | Endpoint GET /attempts/me, job periodico scadenze A-06 |
 | **R05** | Nucleo comune | `quest` | Progressi, prove fotografiche e verifica | ⚪ Da iniziare | Stati progresso obiettivi nel modello Attempt | Dominio e service completamento obiettivi, validazione prove (≤ 5 MB + magic bytes), EvidenceStoragePort su bytea, verifica con motivazione RD-07, API HTTP e test |
 | **R06** | Nucleo comune | `notifications` | Area personale e notifiche in tempo reale | 🟢 Completo | Inbox persistente e idempotente, API elenco/lettura, SSE con Last-Event-ID, JWKS locale, consumer JetStream quest.*, proiezione user_profiles da identity.user.* | — |
 | **R16** | Pacchetto D | `notifications` | Classifiche | ⚪ Da iniziare | Proiezione user_profiles per i nickname | Tabella xp_ledger append-only (con compensazione su invalidazione RD-09), query SQL a finestra per settimana/mese/da sempre in Europe/Rome, parità 1-2-2-4, API pubblica + posizione utente |
@@ -31,7 +31,7 @@
 | Microservizio | Porta | Prefisso | Endpoint OpenAPI | Modelli Prisma | Migrazioni |
 |---|---:|---|---:|---:|---:|
 | `identity` | 3000 | `/api/identity` | 18 | 5 | 4 |
-| `quest` | 3001 | `/api/quests` | 10 | 6 | 5 |
+| `quest` | 3001 | `/api/quests` | 13 | 6 | 5 |
 | `notifications` | 3002 | `/api/notifications` | 6 | 3 | 2 |
 
 - **Pacchetti workspace (`packages/`):** `@sidequest/contracts`, `@sidequest/messaging`, `@sidequest/tooling`
@@ -70,6 +70,8 @@
 
 | Metodo | Path |
 |---|---|
+| `GET` | `/api/quests/attempts/{id}` |
+| `POST` | `/api/quests/attempts/{id}/abandon` |
 | `GET` | `/api/quests/health` |
 | `GET` | `/api/quests/missions` |
 | `POST` | `/api/quests/missions` |
@@ -80,6 +82,7 @@
 | `GET` | `/api/quests/missions/{id}/manage` |
 | `POST` | `/api/quests/missions/{id}/publish` |
 | `POST` | `/api/quests/missions/{id}/withdraw` |
+| `POST` | `/api/quests/missions/{missionId}/accept` |
 
 ### `apps/services/notifications`
 
