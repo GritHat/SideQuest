@@ -22,7 +22,7 @@ describe('AttemptExpirationScheduler', () => {
     await vi.advanceTimersByTimeAsync(60_000);
     expect(expireOverdueAttempts).toHaveBeenCalledTimes(2);
 
-    scheduler.onApplicationShutdown();
+    await scheduler.onApplicationShutdown();
     await vi.advanceTimersByTimeAsync(60_000);
     expect(expireOverdueAttempts).toHaveBeenCalledTimes(2);
   });
@@ -96,6 +96,7 @@ describe('AttemptExpirationScheduler', () => {
     finishSweep({ expiredAttemptIds: [] });
     await vi.advanceTimersByTimeAsync(60_000);
     expect(expireOverdueAttempts).toHaveBeenCalledTimes(2);
-    scheduler.onApplicationShutdown();
+    finishSweep({ expiredAttemptIds: [] });
+    await scheduler.onApplicationShutdown();
   });
 });
