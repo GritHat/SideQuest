@@ -21,6 +21,8 @@ import {
 import {
   idempotencyKeySchema,
   toMissionParticipantView,
+  type ListMyAttemptsQueryDto,
+  type MissionParticipantPage,
   type MissionParticipantView,
 } from '../schemas/attempt.schemas.js';
 import { attemptAccepted, attemptFinished } from './attempt-events.js';
@@ -87,6 +89,43 @@ export class AttemptsService {
       }
       throw error;
     }
+  }
+
+  /**
+   * R04 / UC-04.2 / UC-06.1 + A-06: lists the caller's own attempts newest first,
+   * reconciling any overdue IN_PROGRESS attempts before applying status filters and
+   * pagination so `status`, `remainingMs` and `total` are always server-authoritative.
+   */
+  async listForExplorer(
+    explorerId: string,
+    query: ListMyAttemptsQueryDto,
+  ): Promise<MissionParticipantPage> {
+    const now = this.clock.now();
+    const missions = new Map<string, Mission>();
+    const loadMission = async (missionId: string): Promise<Mission> => {
+      let mission = missions.get(missionId);
+      if (mission === undefined) {
+        mission = await this.requireMission(missionId);
+        missions.set(missionId, mission);
+      }
+      return mission;
+    };
+
+    const overdue = await this.attempts.findOverdueInProgress(now, explorerId);
+    for (const attempt of overdue) {
+      const mission = await loadMission(attempt.missionId);
+      await this.reconcileAndSave(attempt, mission, now);
+    }
+
+    const page = await this.attempts.findByExplorer(explorerId, query);
+    const items = await Promise.all(
+      page.items.map(async (attempt) => {
+        const mission = await loadMission(attempt.missionId);
+        return toMissionParticipantView(attempt, mission, now);
+      }),
+    );
+
+    return { items, total: page.total };
   }
 
   /**
