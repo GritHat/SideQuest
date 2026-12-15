@@ -7,7 +7,7 @@
 
 ## 1. Avanzamento requisiti
 
-- **Completati:** 3 · **In corso:** 4 · **Da iniziare:** 7 (totale: 14)
+- **Completati:** 3 · **In corso:** 5 · **Da iniziare:** 6 (totale: 14)
 
 | ID | Area | Servizio | Requisito | Stato | Fatto su `development` | Cosa manca |
 |---|---|---|---|---|---|---|
@@ -17,7 +17,7 @@
 | **R04** | Nucleo comune | `quest` | Accettazione e missioni segrete a tempo (UC-04.1) | 🟡 In corso | Dominio puro, ciclo di vita e scadenza RD-06/A-03, AttemptsService, persistenza Prisma (attempts, attempt_objective_progress, accept_idempotency_keys), eventi outbox (accepted/finished), AttemptsController HTTP (accept con Idempotency-Key, GET /attempts/:id, abandon) e test integrazione API | Endpoint GET /attempts/me, job periodico scadenze A-06 |
 | **R05** | Nucleo comune | `quest` | Progressi, prove fotografiche e verifica | 🟡 In corso | Stati progresso obiettivi nel modello Attempt; AttemptsService completa idempotentemente gli obiettivi SELF_REPORTED con controlli proprietario e scadenza; API autenticata per consultare i progressi e completare un obiettivo; test unit e OpenAPI aggiornato | Allegare prove testuali o fotografiche, validazione (≤ 5 MB + magic bytes), EvidenceStoragePort su bytea, verifica dell'autore con motivazione RD-07, determinazione dell'esito finale e assegnazione XP una sola volta, test HTTP e integrazione |
 | **R06** | Nucleo comune | `notifications` | Area personale e notifiche in tempo reale | 🟢 Completo | Inbox persistente e idempotente, API elenco/lettura, SSE con Last-Event-ID, JWKS locale, consumer JetStream quest.*, proiezione user_profiles da identity.user.* | — |
-| **R16** | Pacchetto D | `notifications` | Classifiche | ⚪ Da iniziare | Proiezione user_profiles per i nickname | Tabella xp_ledger append-only (con compensazione su invalidazione RD-09), query SQL a finestra per settimana/mese/da sempre in Europe/Rome, parità 1-2-2-4, API pubblica + posizione utente |
+| **R16** | Pacchetto D | `notifications` | Classifiche | 🟡 In corso | Proiezione user_profiles per i nickname; tabella xp_ledger append-only con compensazione su invalidazione RD-09, dominio puro finestre Europe/Rome (settimana/mese/da sempre) e proiezione atomica da eventi quest.* con test unit e integrazione | Query SQL a finestra con parità 1-2-2-4, esclusione account eliminati RD-12, API pubblica top 50 + posizione utente /me, OpenAPI |
 | **R17** | Pacchetto D | `notifications` | Badge e traguardi | ⚪ Da iniziare | — | Tabella badge_awards, motore dichiarativo dei 6 badge RD-11, assegnazione idempotente + notifica, revoca su invalidazione A-17, API catalogo e progresso |
 | **R18** | Pacchetto D | `notifications` | Statistiche personali | ⚪ Da iniziare | — | Proiezione user_stats (completate, fallite, tempo medio, top 3 categorie, ultime 12 settimane RD-13), endpoint privato solo proprietario A-18 |
 | **R19** | Pacchetto E | `quest` | Percorsi di missioni | ⚪ Da iniziare | — | Tabelle trails/trail_steps/iscrizioni, dominio 2–10 tappe e sblocco sequenziale RD-14, gestione tappe fallite/ritirate A-19/A-20, API HTTP |
@@ -32,7 +32,7 @@
 |---|---:|---|---:|---:|---:|
 | `identity` | 3000 | `/api/identity` | 18 | 5 | 4 |
 | `quest` | 3001 | `/api/quests` | 13 | 6 | 5 |
-| `notifications` | 3002 | `/api/notifications` | 6 | 3 | 2 |
+| `notifications` | 3002 | `/api/notifications` | 6 | 4 | 3 |
 
 - **Pacchetti workspace (`packages/`):** `@sidequest/contracts`, `@sidequest/messaging`, `@sidequest/tooling`
 - **Servizi in `infra/compose.yaml`:** `postgres`, `nats`
@@ -86,7 +86,7 @@
 
 ### `apps/services/notifications`
 
-**Modelli Prisma (3):** `Notification`, `InboxEvent`, `UserProfile`
+**Modelli Prisma (4):** `Notification`, `InboxEvent`, `UserProfile`, `XpLedgerEntry`
 
 | Metodo | Path |
 |---|---|

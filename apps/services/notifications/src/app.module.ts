@@ -13,6 +13,7 @@ import { EventConsumerService } from './events/event-consumer.service.js';
 import { EventNotificationHandler } from './events/event-notification.handler.js';
 import { HealthController } from './health/health.controller.js';
 import { PrismaInbox } from './inbox/prisma-inbox.js';
+import { PrismaXpLedgerRepository } from './leaderboards/prisma-xp-ledger.repository.js';
 import { NotificationHub } from './notifications/notification-hub.js';
 import { NotificationViews } from './notifications/notification-views.js';
 import { NotificationStreamService } from './notifications/notification-stream.service.js';
@@ -43,6 +44,7 @@ import { UserProfileProjection } from './user-profiles/user-profile.projection.j
     { provide: ID_GENERATOR, useClass: UuidV7Generator },
     PrismaInbox,
     PrismaNotificationRepository,
+    PrismaXpLedgerRepository,
     NotificationsService,
     NotificationHub,
     NotificationStreamService,

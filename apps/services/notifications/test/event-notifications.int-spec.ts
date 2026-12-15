@@ -4,6 +4,7 @@ import { FakeClock } from '../src/common/clock.js';
 import { UuidV7Generator } from '../src/common/id-generator.js';
 import { EventNotificationHandler } from '../src/events/event-notification.handler.js';
 import { PrismaInbox } from '../src/inbox/prisma-inbox.js';
+import { PrismaXpLedgerRepository } from '../src/leaderboards/prisma-xp-ledger.repository.js';
 import type { Notification } from '../src/notifications/notification.js';
 import { NotificationHub } from '../src/notifications/notification-hub.js';
 import { PrismaNotificationRepository } from '../src/notifications/prisma-notification.repository.js';
@@ -12,12 +13,14 @@ import { createPrisma } from './prisma.js';
 describe('EventNotificationHandler', () => {
   const prisma = createPrisma();
   const repository = new PrismaNotificationRepository(prisma);
+  const xpLedger = new PrismaXpLedgerRepository();
   const hub = new NotificationHub();
   const ids = new UuidV7Generator();
   const clock = new FakeClock(new Date('2026-12-12T10:00:00.000Z'));
   const handler = new EventNotificationHandler(
     new PrismaInbox(prisma),
     repository,
+    xpLedger,
     hub,
     clock,
     ids,
@@ -96,6 +99,7 @@ describe('EventNotificationHandler', () => {
     const failing = new EventNotificationHandler(
       new PrismaInbox(prisma),
       { add: () => Promise.reject(new Error('db down')) } as never,
+      xpLedger,
       hub,
       clock,
       ids,

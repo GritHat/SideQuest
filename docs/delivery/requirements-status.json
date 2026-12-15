@@ -64,9 +64,9 @@
       "area": "Pacchetto D",
       "service": "notifications",
       "title": "Classifiche",
-      "status": "todo",
-      "done": "Proiezione user_profiles per i nickname",
-      "remaining": "Tabella xp_ledger append-only (con compensazione su invalidazione RD-09), query SQL a finestra per settimana/mese/da sempre in Europe/Rome, parità 1-2-2-4, API pubblica + posizione utente"
+      "status": "in_progress",
+      "done": "Proiezione user_profiles per i nickname; tabella xp_ledger append-only con compensazione su invalidazione RD-09, dominio puro finestre Europe/Rome (settimana/mese/da sempre) e proiezione atomica da eventi quest.* con test unit e integrazione",
+      "remaining": "Query SQL a finestra con parità 1-2-2-4, esclusione account eliminati RD-12, API pubblica top 50 + posizione utente /me, OpenAPI"
     },
     {
       "id": "R17",
