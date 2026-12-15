@@ -15,6 +15,8 @@ import {
   ForbiddenAttemptActionError,
   InvalidAttemptTransitionError,
   MissionUnavailableError,
+  ObjectiveNotFoundError,
+  ObjectiveRequiresEvidenceError,
 } from '../attempts/domain/attempt.errors.js';
 import {
   ForbiddenMissionActionError,
@@ -82,6 +84,12 @@ function attemptToHttp(error: AttemptError): HttpException | undefined {
   if (error instanceof AttemptExpiredError) {
     // The time is over for good (A-06): the attempt is now EXPIRED.
     return new GoneException(error.message);
+  }
+  if (error instanceof ObjectiveNotFoundError) {
+    return new NotFoundException(error.message);
+  }
+  if (error instanceof ObjectiveRequiresEvidenceError) {
+    return new ConflictException(error.message);
   }
   return undefined;
 }

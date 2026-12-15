@@ -1,4 +1,5 @@
 import {
+  applyDecorators,
   BadRequestException,
   Controller,
   Get,
@@ -33,6 +34,14 @@ import {
 } from './schemas/attempt.schemas.js';
 
 const uuidSchema = z.uuid();
+
+const Authenticated = () =>
+  applyDecorators(
+    ApiCookieAuth(),
+    ApiUnauthorizedResponse({
+      description: 'Missing, invalid or expired access token',
+    }),
+  );
 
 /**
  * R04: an explorer accepts a mission, follows the server-side countdown and
@@ -95,6 +104,29 @@ export class AttemptsController {
     @Param('id', { schema: uuidSchema }) id: string,
   ) {
     return this.attempts.getAttempt(id, user.id);
+  }
+
+  @Post('attempts/:attemptId/objectives/:objectiveId/complete')
+  @HttpCode(200)
+  @Authenticated()
+  @ApiOperation({
+    summary: 'Mark a self-reported objective complete (UC-05.1)',
+  })
+  @ApiOkResponse({ standardSchema: missionParticipantViewSchema })
+  @ApiConflictResponse({
+    description: 'Attempt is not active or objective requires evidence',
+  })
+  @ApiGoneResponse({ description: 'The attempt deadline has passed' })
+  @ApiForbiddenResponse({
+    description: 'Not the explorer who owns the attempt',
+  })
+  @ApiNotFoundResponse({ description: 'No such attempt or objective' })
+  completeObjective(
+    @CurrentUser() user: AuthUser,
+    @Param('attemptId', { schema: uuidSchema }) attemptId: string,
+    @Param('objectiveId', { schema: uuidSchema }) objectiveId: string,
+  ) {
+    return this.attempts.completeObjective(attemptId, objectiveId, user.id);
   }
 
   @Post('attempts/:id/abandon')
