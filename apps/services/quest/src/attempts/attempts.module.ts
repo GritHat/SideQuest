@@ -9,11 +9,13 @@ import {
 } from './application/attempt.repository.js';
 import { AttemptsService } from './application/attempts.service.js';
 import { AttemptExpirationScheduler } from './attempt-expiration.scheduler.js';
+import { AttemptsController } from './attempts.controller.js';
 import { PrismaAcceptIdempotencyStore } from './infrastructure/prisma-accept-idempotency.store.js';
 import { PrismaAttemptRepository } from './infrastructure/prisma-attempt.repository.js';
 
 @Module({
   imports: [MissionsModule],
+  controllers: [AttemptsController],
   providers: [
     AttemptsService,
     AttemptExpirationScheduler,
