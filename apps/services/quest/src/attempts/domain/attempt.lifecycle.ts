@@ -1,4 +1,5 @@
 import type { Mission } from '../../missions/domain/mission.js';
+import type { Objective } from '../../missions/domain/mission.types.js';
 import * as Errors from './attempt.errors.js';
 import type { Attempt } from './attempt.js';
 import * as Types from './attempt.types.js';
@@ -148,6 +149,59 @@ export function computeRemainingMs(attempt: Attempt, now: Date): number | null {
     return 0;
   }
   return Math.max(0, attempt.deadline.getTime() - now.getTime());
+}
+
+/** Marks a self-reported objective complete (UC-05.1); evidence objectives use UC-05.2. */
+export function completeObjective(
+  attempt: Attempt,
+  objective: Objective,
+  actorId: string,
+  now: Date,
+): Attempt {
+  assertExplorer(attempt, actorId, 'complete objective');
+
+  const reconciled = reconcileAttemptExpiration(attempt, now);
+  if (reconciled.attempt.status === 'EXPIRED') {
+    throw new Errors.AttemptExpiredError(attempt.id);
+  }
+
+  attempt = reconciled.attempt;
+
+  if (attempt.status !== 'IN_PROGRESS') {
+    throw new Errors.InvalidAttemptTransitionError(
+      attempt.id,
+      attempt.status,
+      'complete objective',
+    );
+  }
+  if (objective.kind !== 'SELF_REPORTED') {
+    throw new Errors.ObjectiveRequiresEvidenceError(objective.id);
+  }
+
+  const progress = attempt.objectivesProgress.find(
+    (item) => item.objectiveId === objective.id,
+  );
+  if (progress === undefined) {
+    throw new Errors.ObjectiveNotFoundError(objective.id);
+  }
+  if (progress.status === 'COMPLETED') return attempt;
+  if (progress.status !== 'PENDING') {
+    throw new Errors.InvalidAttemptTransitionError(
+      attempt.id,
+      attempt.status,
+      'complete objective',
+    );
+  }
+
+  return {
+    ...attempt,
+    updatedAt: now,
+    objectivesProgress: attempt.objectivesProgress.map((item) =>
+      item.objectiveId === objective.id
+        ? { ...item, status: 'COMPLETED', completedAt: now }
+        : item,
+    ),
+  };
 }
 
 /**

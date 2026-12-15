@@ -12,6 +12,7 @@ import {
   ForbiddenAttemptActionError,
   InvalidAttemptTransitionError,
   MissionUnavailableError,
+  ObjectiveNotFoundError,
 } from '../domain/attempt.errors.js';
 import {
   idempotencyKeySchema,
@@ -71,6 +72,14 @@ function createFixture() {
             kind: 'SELF_REPORTED',
             evidenceFormat: null,
           },
+          {
+            id: 'obj-2',
+            order: 2,
+            title: 'Evidence objective',
+            description: 'Attach a photo',
+            kind: 'EVIDENCE_REQUIRED',
+            evidenceFormat: 'IMAGE',
+          },
         ],
       },
       createdAt,
@@ -106,6 +115,11 @@ describe('AttemptsService (R04, UC-04.1 – UC-04.3, RNF-07)', () => {
       expect.objectContaining({
         id: 'obj-1',
         title: 'SECRET_OBJECTIVE_1',
+        progressStatus: 'PENDING',
+        completedAt: null,
+      }),
+      expect.objectContaining({
+        id: 'obj-2',
         progressStatus: 'PENDING',
         completedAt: null,
       }),
@@ -220,6 +234,81 @@ describe('AttemptsService (R04, UC-04.1 – UC-04.3, RNF-07)', () => {
 
     const stored = await attempts.findById(accepted.attemptId);
     expect(stored?.status).toBe('EXPIRED');
+  });
+
+  it('UC-05.1: completes a self-reported objective and returns persisted progress', async () => {
+    const { attempts, clock, service } = createFixture();
+    const accepted = await service.acceptMission({
+      missionId: 'mission-secret-1',
+      explorerId: EXPLORER_1,
+    });
+
+    clock.advanceBy(5_000);
+    const completed = await service.completeObjective(
+      accepted.attemptId,
+      'obj-1',
+      EXPLORER_1,
+    );
+
+    expect(completed.mission.objectives[0]).toMatchObject({
+      id: 'obj-1',
+      progressStatus: 'COMPLETED',
+      completedAt: '2026-12-07T10:00:05.000Z',
+    });
+    expect(
+      (await attempts.findById(accepted.attemptId))?.objectivesProgress[0],
+    ).toMatchObject({
+      status: 'COMPLETED',
+      completedAt: new Date('2026-12-07T10:00:05.000Z'),
+    });
+
+    clock.advanceBy(1_000);
+    const repeated = await service.completeObjective(
+      accepted.attemptId,
+      'obj-1',
+      EXPLORER_1,
+    );
+    expect(repeated.mission.objectives[0].completedAt).toBe(
+      '2026-12-07T10:00:05.000Z',
+    );
+  });
+
+  it('UC-05.1: restricts completion to the owner and evidence-free objectives', async () => {
+    const { service } = createFixture();
+    const accepted = await service.acceptMission({
+      missionId: 'mission-secret-1',
+      explorerId: EXPLORER_1,
+    });
+
+    await expect(
+      service.completeObjective(accepted.attemptId, 'obj-1', EXPLORER_2),
+    ).rejects.toThrow(ForbiddenAttemptActionError);
+    await expect(
+      service.completeObjective(accepted.attemptId, 'obj-2', EXPLORER_1),
+    ).rejects.toThrow('requires evidence');
+    await expect(
+      service.completeObjective(
+        accepted.attemptId,
+        'missing-objective',
+        EXPLORER_1,
+      ),
+    ).rejects.toThrow(ObjectiveNotFoundError);
+  });
+
+  it('UC-05.1 (A-03, RD-06): persists expiration instead of completing at the deadline', async () => {
+    const { attempts, clock, service } = createFixture();
+    const accepted = await service.acceptMission({
+      missionId: 'mission-secret-1',
+      explorerId: EXPLORER_1,
+    });
+
+    clock.advanceBy(10 * 60_000);
+    await expect(
+      service.completeObjective(accepted.attemptId, 'obj-1', EXPLORER_1),
+    ).rejects.toThrow(AttemptExpiredError);
+    expect((await attempts.findById(accepted.attemptId))?.status).toBe(
+      'EXPIRED',
+    );
   });
 
   it('enforces explorer ownership on getAttempt and abandon (RNF-02)', async () => {
