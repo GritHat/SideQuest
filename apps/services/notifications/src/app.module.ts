@@ -13,6 +13,9 @@ import { EventConsumerService } from './events/event-consumer.service.js';
 import { EventNotificationHandler } from './events/event-notification.handler.js';
 import { HealthController } from './health/health.controller.js';
 import { PrismaInbox } from './inbox/prisma-inbox.js';
+import { LeaderboardsController } from './leaderboards/leaderboards.controller.js';
+import { LeaderboardsService } from './leaderboards/leaderboards.service.js';
+import { PrismaLeaderboardRepository } from './leaderboards/prisma-leaderboard.repository.js';
 import { PrismaXpLedgerRepository } from './leaderboards/prisma-xp-ledger.repository.js';
 import { NotificationHub } from './notifications/notification-hub.js';
 import { NotificationViews } from './notifications/notification-views.js';
@@ -36,7 +39,11 @@ import { UserProfileProjection } from './user-profiles/user-profile.projection.j
     AuthenticationModule.forRoot({ refreshToken: false }),
     PrismaModule,
   ],
-  controllers: [HealthController, NotificationsController],
+  controllers: [
+    HealthController,
+    NotificationsController,
+    LeaderboardsController,
+  ],
   providers: [
     { provide: APP_GUARD, useClass: ThrottlerGuard },
     { provide: APP_FILTER, useClass: ProblemDetailsFilter },
@@ -45,6 +52,8 @@ import { UserProfileProjection } from './user-profiles/user-profile.projection.j
     PrismaInbox,
     PrismaNotificationRepository,
     PrismaXpLedgerRepository,
+    PrismaLeaderboardRepository,
+    LeaderboardsService,
     NotificationsService,
     NotificationHub,
     NotificationStreamService,

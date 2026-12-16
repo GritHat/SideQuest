@@ -181,4 +181,63 @@ describe('XP ledger event projection (R16, RD-09)', () => {
       occurredAt: new Date(creditAt),
     });
   });
+
+  it('rejects out-of-order invalidation before credit so JetStream redelivers after the credit arrives', async () => {
+    const explorerId = ids.next();
+    const attemptId = ids.next();
+    const missionId = ids.next();
+    const creditAt = '2026-12-10T14:00:00.000Z';
+    const invalidatedAt = '2026-12-17T18:00:00.000Z';
+
+    const credit = finishedEvent(
+      explorerId,
+      attemptId,
+      missionId,
+      'SUCCEEDED',
+      200,
+      creditAt,
+    );
+    const compensation = invalidatedEvent(
+      explorerId,
+      attemptId,
+      missionId,
+      200,
+      invalidatedAt,
+    );
+
+    // Invalidation arrives first: fails and rolls back inbox/ledger so it will be redelivered.
+    await expect(handler.handle(compensation)).rejects.toThrow(
+      `Original XP credit for attempt ${attemptId} not found yet`,
+    );
+    await expect(
+      prisma.xpLedgerEntry.count({ where: { userId: explorerId } }),
+    ).resolves.toBe(0);
+    await expect(
+      prisma.inboxEvent.findUnique({
+        where: { eventId: compensation.eventId },
+      }),
+    ).resolves.toBeNull();
+
+    // Credit arrives, then JetStream redelivers the invalidation: both rows align to creditAt.
+    await handler.handle(credit);
+    await handler.handle(compensation);
+
+    const rows = await prisma.xpLedgerEntry.findMany({
+      where: { userId: explorerId },
+      orderBy: { xpDelta: 'desc' },
+    });
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toMatchObject({
+      eventId: credit.eventId,
+      xpDelta: 200,
+      missionsDelta: 1,
+      occurredAt: new Date(creditAt),
+    });
+    expect(rows[1]).toMatchObject({
+      eventId: compensation.eventId,
+      xpDelta: -200,
+      missionsDelta: -1,
+      occurredAt: new Date(creditAt),
+    });
+  });
 });

@@ -4,7 +4,7 @@ import { PrismaPg } from '@prisma/adapter-pg';
 
 import { PrismaClient } from '../generated/prisma/client.js';
 
-export type { Prisma } from '../generated/prisma/client.js';
+export { Prisma } from '../generated/prisma/client.js';
 
 /** The connection is opened lazily on the first query, so `preview` mode never touches the database. */
 @Injectable()
