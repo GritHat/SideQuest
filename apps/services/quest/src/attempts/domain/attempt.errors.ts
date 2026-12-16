@@ -5,10 +5,15 @@ export type AttemptErrorCode =
   | 'FORBIDDEN_ATTEMPT_ACTION'
   | 'MISSION_UNAVAILABLE'
   | 'ATTEMPT_ALREADY_EXISTS'
+  | 'ATTEMPT_CONCURRENT_MODIFICATION'
   | 'ATTEMPT_EXPIRED'
   | 'INVALID_ATTEMPT_TRANSITION'
   | 'OBJECTIVE_NOT_FOUND'
-  | 'OBJECTIVE_REQUIRES_EVIDENCE';
+  | 'OBJECTIVE_REQUIRES_EVIDENCE'
+  | 'EVIDENCE_NOT_FOUND'
+  | 'FORBIDDEN_EVIDENCE_VERIFICATION'
+  | 'INVALID_EVIDENCE_FEEDBACK'
+  | 'EVIDENCE_ALREADY_REVIEWED';
 
 export abstract class AttemptError extends Error {
   abstract readonly code: AttemptErrorCode;
@@ -61,6 +66,18 @@ export class AttemptAlreadyExistsError extends AttemptError {
   }
 }
 
+/**
+ * Raised when the persisted aggregate changed since it was loaded (ADR-06):
+ * the save is rejected and the client retries from a fresh read (RNF-07).
+ */
+export class AttemptConcurrentModificationError extends AttemptError {
+  readonly code = 'ATTEMPT_CONCURRENT_MODIFICATION' as const;
+
+  constructor(attemptId: string) {
+    super(`Attempt "${attemptId}" was modified concurrently; reload and retry`);
+  }
+}
+
 export class AttemptExpiredError extends AttemptError {
   readonly code = 'ATTEMPT_EXPIRED' as const;
 
@@ -92,5 +109,42 @@ export class ObjectiveRequiresEvidenceError extends AttemptError {
 
   constructor(objectiveId: string) {
     super(`Objective "${objectiveId}" requires evidence`);
+  }
+}
+
+export class EvidenceNotFoundError extends AttemptError {
+  readonly code = 'EVIDENCE_NOT_FOUND' as const;
+
+  constructor(evidenceId: string) {
+    super(`Evidence "${evidenceId}" not found`);
+  }
+}
+
+export class ForbiddenEvidenceVerificationError extends AttemptError {
+  readonly code = 'FORBIDDEN_EVIDENCE_VERIFICATION' as const;
+
+  /** The id stays out when the check runs before any existence probing. */
+  constructor(evidenceId?: string) {
+    super(
+      evidenceId === undefined
+        ? 'Forbidden to verify this evidence'
+        : `Forbidden to verify evidence "${evidenceId}"`,
+    );
+  }
+}
+
+export class InvalidEvidenceFeedbackError extends AttemptError {
+  readonly code = 'INVALID_EVIDENCE_FEEDBACK' as const;
+
+  constructor(evidenceId: string, feedback: string) {
+    super(`Invalid feedback "${feedback}" for evidence "${evidenceId}"`);
+  }
+}
+
+export class EvidenceAlreadyReviewedError extends AttemptError {
+  readonly code = 'EVIDENCE_ALREADY_REVIEWED' as const;
+
+  constructor(evidenceId: string) {
+    super(`Evidence "${evidenceId}" has already been reviewed`);
   }
 }

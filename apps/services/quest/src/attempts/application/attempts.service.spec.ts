@@ -13,6 +13,10 @@ import {
   InvalidAttemptTransitionError,
   MissionUnavailableError,
   ObjectiveNotFoundError,
+  EvidenceAlreadyReviewedError,
+  EvidenceNotFoundError,
+  ForbiddenEvidenceVerificationError,
+  InvalidEvidenceFeedbackError,
 } from '../domain/attempt.errors.js';
 import {
   idempotencyKeySchema,
@@ -21,6 +25,7 @@ import {
 } from '../schemas/attempt.schemas.js';
 import {
   InMemoryAcceptIdempotencyStore,
+  InMemoryReviewIdempotencyStore,
   InMemoryAttemptMissionReader,
   InMemoryAttemptRepository,
 } from '../test/in-memory-attempt.repository.js';
@@ -34,7 +39,8 @@ const FIXED_OFFSET = () => ({ bearingRad: Math.PI / 3, distanceMeters: 120 });
 
 function createFixture() {
   const idempotency = new InMemoryAcceptIdempotencyStore();
-  const attempts = new InMemoryAttemptRepository(idempotency);
+  const reviewIdempotency = new InMemoryReviewIdempotencyStore();
+  const attempts = new InMemoryAttemptRepository(idempotency, reviewIdempotency);
   const missions = new InMemoryAttemptMissionReader();
   const clock = new FakeClock('2026-12-07T10:00:00.000Z');
   const ids = new FakeIdGenerator([
@@ -42,11 +48,18 @@ function createFixture() {
     'attempt-2',
     'attempt-3',
     'attempt-4',
+    'review-1',
+    'xp-1',
+    'review-2',
+    'xp-2',
+    'review-3',
+    'xp-3',
   ]);
   const service = new AttemptsService(
     attempts,
     missions,
     idempotency,
+    reviewIdempotency,
     clock,
     ids,
   );
@@ -594,5 +607,317 @@ describe('AttemptsService (R04, UC-04.1 – UC-04.3, RNF-07)', () => {
     expect(listMyAttemptsQuerySchema.safeParse({ extra: 'nope' }).success).toBe(
       false,
     );
+  });
+
+  /** Puts the accepted attempt of EXPLORER_1 into IN_REVIEW with obj-2 submitted. */
+  async function acceptInReview(
+    attempts: InMemoryAttemptRepository,
+    service: AttemptsService,
+    clock: FakeClock,
+  ) {
+    const accepted = await service.acceptMission({
+      missionId: 'mission-secret-1',
+      explorerId: EXPLORER_1,
+    });
+    const current = await attempts.findById(accepted.attemptId);
+    if (current === null) throw new Error('attempt missing');
+
+    const inReview = {
+      ...current,
+      status: 'IN_REVIEW' as const,
+      objectivesProgress: current.objectivesProgress.map((progress, index) =>
+        index === 0
+          ? { ...progress, status: 'COMPLETED' as const, completedAt: clock.now() }
+          : { ...progress, status: 'SUBMITTED' as const, completedAt: null },
+      ),
+    };
+    await attempts.save(inReview);
+    return accepted;
+  }
+
+  it('UC-05.3: approves evidence, succeeds the attempt and awards XP once', async () => {
+    const { attempts, clock, service } = createFixture();
+    const accepted = await acceptInReview(attempts, service, clock);
+    attempts.seedEvidence({
+      id: 'evidence-1',
+      attemptId: accepted.attemptId,
+      objectiveId: 'obj-2',
+      submittedAt: clock.now(),
+    });
+
+    const approved = await service.reviewEvidence(
+      accepted.attemptId,
+      'evidence-1',
+      AUTHOR_ID,
+      ['user'],
+      'APPROVED',
+      null,
+    );
+
+    expect(approved.status).toBe('SUCCEEDED');
+    expect(approved.finishedAt).not.toBeNull();
+    expect(attempts.xpAwards.size).toBe(1);
+    expect([...attempts.xpAwards.values()][0]?.xp).toBe(200);
+    // quest.evidence.reviewed.v1 + quest.attempt.finished.v1 in one save,
+    // after the acceptance event of UC-04.1.
+    expect(attempts.events.map((event) => event.definition.type)).toEqual([
+      'quest.attempt.accepted.v1',
+      'quest.evidence.reviewed.v1',
+      'quest.attempt.finished.v1',
+    ]);
+
+    await expect(
+      service.reviewEvidence(
+        accepted.attemptId,
+        'evidence-1',
+        AUTHOR_ID,
+        ['user'],
+        'APPROVED',
+        null,
+      ),
+    ).rejects.toThrow(EvidenceAlreadyReviewedError);
+  });
+
+  it('UC-05.3 + RNF-07: a retry with the same Idempotency-Key replays the review instead of conflicting', async () => {
+    const { attempts, clock, service } = createFixture();
+    const accepted = await acceptInReview(attempts, service, clock);
+    attempts.seedEvidence({
+      id: 'evidence-1',
+      attemptId: accepted.attemptId,
+      objectiveId: 'obj-2',
+      submittedAt: clock.now(),
+    });
+
+    const first = await service.reviewEvidence(
+      accepted.attemptId,
+      'evidence-1',
+      AUTHOR_ID,
+      ['user'],
+      'APPROVED',
+      null,
+      'review-key-1',
+    );
+    const replay = await service.reviewEvidence(
+      accepted.attemptId,
+      'evidence-1',
+      AUTHOR_ID,
+      ['user'],
+      'APPROVED',
+      null,
+      'review-key-1',
+    );
+
+    expect(replay.status).toBe('SUCCEEDED');
+    expect(replay.attemptId).toBe(first.attemptId);
+    // One review, one XP award, one pair of events: no duplicate side effects.
+    expect(
+      attempts.events.filter(
+        (event) => event.definition.type === 'quest.evidence.reviewed.v1',
+      ),
+    ).toHaveLength(1);
+    expect(attempts.xpAwards.size).toBe(1);
+  });
+
+  it('UC-05.3: rejects evidence only with feedback and allows admin review', async () => {
+    const { attempts, clock, service } = createFixture();
+    const accepted = await acceptInReview(attempts, service, clock);
+    attempts.seedEvidence({
+      id: 'evidence-2',
+      attemptId: accepted.attemptId,
+      objectiveId: 'obj-2',
+      submittedAt: clock.now(),
+    });
+
+    await expect(
+      service.reviewEvidence(
+        accepted.attemptId,
+        'evidence-2',
+        AUTHOR_ID,
+        ['user'],
+        'REJECTED',
+        null,
+      ),
+    ).rejects.toThrow(InvalidEvidenceFeedbackError);
+
+    await expect(
+      service.reviewEvidence(
+        accepted.attemptId,
+        'evidence-2',
+        EXPLORER_2,
+        ['user'],
+        'REJECTED',
+        'Not legible',
+      ),
+    ).rejects.toThrow(ForbiddenEvidenceVerificationError);
+
+    const rejected = await service.reviewEvidence(
+      accepted.attemptId,
+      'evidence-2',
+      'admin-1',
+      ['admin'],
+      'REJECTED',
+      'Not legible',
+    );
+    expect(rejected.status).toBe('IN_PROGRESS');
+    expect(rejected.mission.objectives[1]?.progressStatus).toBe('PENDING');
+    expect(attempts.xpAwards.size).toBe(0);
+  });
+
+  it('UC-05.3 + RD-07: an admin who accepted the mission cannot verify their own evidence', async () => {
+    const { attempts, clock, service } = createFixture();
+    const accepted = await service.acceptMission({
+      missionId: 'mission-secret-1',
+      explorerId: 'admin-1',
+    });
+    const current = await attempts.findById(accepted.attemptId);
+    if (current === null) throw new Error('attempt missing');
+    await attempts.save({
+      ...current,
+      status: 'IN_REVIEW',
+      objectivesProgress: current.objectivesProgress.map((progress) => ({
+        ...progress,
+        status: 'SUBMITTED' as const,
+        completedAt: null,
+      })),
+    });
+    attempts.seedEvidence({
+      id: 'evidence-3',
+      attemptId: accepted.attemptId,
+      objectiveId: 'obj-1',
+      submittedAt: clock.now(),
+    });
+
+    await expect(
+      service.reviewEvidence(
+        accepted.attemptId,
+        'evidence-3',
+        'admin-1',
+        ['admin'],
+        'APPROVED',
+        null,
+      ),
+    ).rejects.toThrow(ForbiddenEvidenceVerificationError);
+    expect(
+      attempts.events.filter(
+        (event) => event.definition.type === 'quest.evidence.reviewed.v1',
+      ),
+    ).toHaveLength(0);
+  });
+
+  it('UC-05.1 + A-08: completing the last self-reported objective succeeds the attempt and awards XP once', async () => {
+    const { attempts, missions, service } = createFixture();
+    const createdAt = new Date('2026-12-07T09:00:00.000Z');
+    const selfReported = publishMission(
+      createDraftMission(
+        {
+          id: 'mission-self-1',
+          authorId: AUTHOR_ID,
+          title: 'Checkpoints only',
+          presentation: 'Every objective is self-reported.',
+          category: 'URBAN',
+          difficulty: 'EASY',
+          mode: 'ORDINARY',
+          objectives: [
+            {
+              id: 'obj-self-1',
+              order: 1,
+              title: 'Reach the square',
+              description: 'Stand on the square',
+              kind: 'SELF_REPORTED',
+              evidenceFormat: null,
+            },
+            {
+              id: 'obj-self-2',
+              order: 2,
+              title: 'Find the plaque',
+              description: 'Read the plaque',
+              kind: 'SELF_REPORTED',
+              evidenceFormat: null,
+            },
+          ],
+        },
+        createdAt,
+      ),
+      AUTHOR_ID,
+      createdAt,
+    );
+    missions.seed(selfReported);
+
+    const accepted = await service.acceptMission({
+      missionId: 'mission-self-1',
+      explorerId: EXPLORER_1,
+    });
+
+    const first = await service.completeObjective(
+      accepted.attemptId,
+      'obj-self-1',
+      EXPLORER_1,
+    );
+    expect(first.status).toBe('IN_PROGRESS');
+    expect(attempts.xpAwards.size).toBe(0);
+
+    const last = await service.completeObjective(
+      accepted.attemptId,
+      'obj-self-2',
+      EXPLORER_1,
+    );
+    expect(last.status).toBe('SUCCEEDED');
+    expect(attempts.xpAwards.size).toBe(1);
+    expect([...attempts.xpAwards.values()][0]?.xp).toBe(
+      last.mission.xp,
+    );
+    expect(
+      attempts.events.filter(
+        (event) => event.definition.type === 'quest.attempt.finished.v1',
+      ),
+    ).toHaveLength(1);
+  });
+
+  it('UC-05.3 + RNF-02: rejects cross-attempt evidence with 404 before checking review state and answers 403 to outsiders', async () => {
+    const { attempts, clock, service } = createFixture();
+    const first = await acceptInReview(attempts, service, clock);
+    attempts.seedEvidence({
+      id: 'evidence-1',
+      attemptId: first.attemptId,
+      objectiveId: 'obj-2',
+      submittedAt: clock.now(),
+    });
+    await service.reviewEvidence(
+      first.attemptId,
+      'evidence-1',
+      AUTHOR_ID,
+      ['user'],
+      'APPROVED',
+      null,
+    );
+
+    const second = await service.acceptMission({
+      missionId: 'mission-secret-1',
+      explorerId: EXPLORER_2,
+    });
+
+    // Outsider probing an already-reviewed or missing evidence gets 403, not 409/404.
+    await expect(
+      service.reviewEvidence(
+        first.attemptId,
+        'evidence-1',
+        EXPLORER_2,
+        ['user'],
+        'APPROVED',
+        null,
+      ),
+    ).rejects.toThrow(ForbiddenEvidenceVerificationError);
+
+    // Authorized author passing an already-reviewed evidence of another attempt gets 404, not 409.
+    await expect(
+      service.reviewEvidence(
+        second.attemptId,
+        'evidence-1',
+        AUTHOR_ID,
+        ['user'],
+        'APPROVED',
+        null,
+      ),
+    ).rejects.toThrow(EvidenceNotFoundError);
   });
 });

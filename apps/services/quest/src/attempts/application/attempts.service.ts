@@ -4,19 +4,24 @@ import { ID_GENERATOR, type IdGenerator } from '../../common/id-generator.js';
 import type { Mission } from '../../missions/domain/mission.js';
 import {
   AttemptAlreadyExistsError,
+  AttemptConcurrentModificationError,
   AttemptExpiredError,
   AttemptNotFoundError,
   ForbiddenAttemptActionError,
   MissionUnavailableError,
   ObjectiveNotFoundError,
+  EvidenceAlreadyReviewedError,
+  EvidenceNotFoundError,
 } from '../domain/attempt.errors.js';
 import type { Attempt } from '../domain/attempt.js';
 import {
   abandonAttempt,
   assertCanReadAttempt,
+  assertEvidenceReviewer,
   completeObjective as completeObjectiveProgress,
   createAttempt,
   reconcileAttemptExpiration,
+  verifyEvidence,
 } from '../domain/attempt.lifecycle.js';
 import {
   idempotencyKeySchema,
@@ -25,16 +30,25 @@ import {
   type MissionParticipantPage,
   type MissionParticipantView,
 } from '../schemas/attempt.schemas.js';
-import { attemptAccepted, attemptFinished } from './attempt-events.js';
+import {
+  attemptAccepted,
+  attemptFinished,
+  evidenceReviewed,
+} from './attempt-events.js';
 import {
   ACCEPT_IDEMPOTENCY_STORE,
   type AcceptIdempotencyScope,
   ATTEMPT_MISSION_READER,
   ATTEMPT_REPOSITORY,
+  REVIEW_IDEMPOTENCY_STORE,
   type AcceptIdempotencyStore,
   type AttemptMissionReader,
   type AttemptRepository,
+  type ReviewIdempotencyScope,
+  type ReviewIdempotencyStore,
 } from './attempt.repository.js';
+import type { ActorRole } from '../../missions/domain/mission.types.js';
+import type { EvidenceDecision } from '../domain/attempt.types.js';
 
 export interface AcceptMissionCommand {
   readonly missionId: string;
@@ -51,6 +65,8 @@ export class AttemptsService {
     private readonly missions: AttemptMissionReader,
     @Inject(ACCEPT_IDEMPOTENCY_STORE)
     private readonly idempotency: AcceptIdempotencyStore,
+    @Inject(REVIEW_IDEMPOTENCY_STORE)
+    private readonly reviewIdempotency: ReviewIdempotencyStore,
     @Inject(CLOCK) private readonly clock: Clock,
     @Inject(ID_GENERATOR) private readonly idGenerator: IdGenerator,
   ) {}
@@ -168,13 +184,26 @@ export class AttemptsService {
     if (objective === undefined) {
       throw new ObjectiveNotFoundError(objectiveId);
     }
-    const completed = completeObjectiveProgress(
+    const { attempt: completed, xpAward } = completeObjectiveProgress(
       reconciled,
+      mission,
       objective,
       actorId,
       now,
+      this.idGenerator.next(),
     );
-    if (completed !== reconciled) await this.attempts.save(completed);
+    if (completed !== reconciled) {
+      // A-08: quest.attempt.finished.v1 carries the XP of a SUCCEEDED attempt;
+      // the ledger row is written in the same transaction by the repository.
+      const events =
+        completed.status === 'SUCCEEDED'
+          ? [attemptFinished(completed, mission)]
+          : [];
+      await this.attempts.save(completed, {
+        events,
+        xpAward: xpAward ?? undefined,
+      });
+    }
     return toMissionParticipantView(completed, mission, now);
   }
 
@@ -226,6 +255,99 @@ export class AttemptsService {
     return { expiredAttemptIds };
   }
 
+  /**
+   * UC-05.3 + RNF-07: the author or an admin approves/rejects submitted evidence.
+   * Authorization is checked before any existence probing (§0.6, RNF-02); a
+   * retry with the same `Idempotency-Key` replays the review outcome instead
+   * of a 409. The review uniqueness and the XP award are enforced inside the
+   * save transaction.
+   */
+  async reviewEvidence(
+    attemptId: string,
+    evidenceId: string,
+    reviewerId: string,
+    reviewerRoles: readonly ActorRole[],
+    decision: EvidenceDecision,
+    feedback: string | null,
+    idempotencyKey?: string,
+  ): Promise<MissionParticipantView> {
+    const now = this.clock.now();
+    const scope: ReviewIdempotencyScope | undefined =
+      idempotencyKey !== undefined
+        ? {
+            reviewerId,
+            evidenceId,
+            key: idempotencyKeySchema.parse(idempotencyKey),
+          }
+        : undefined;
+
+    if (scope !== undefined) {
+      const replay = await this.reviewReplay(scope, now);
+      if (replay !== null) return replay;
+    }
+
+    const attempt = await this.requireAttempt(attemptId);
+    const mission = await this.requireMission(attempt.missionId);
+    // Existence and review state of other people's evidence must not be
+    // probeable: 403 wins over 404 and 409.
+    assertEvidenceReviewer(attempt, mission, reviewerId, reviewerRoles);
+
+    const evidence = await this.attempts.findEvidenceById(evidenceId);
+    if (evidence === null || evidence.attemptId !== attempt.id) {
+      throw new EvidenceNotFoundError(evidenceId);
+    }
+    // After authorization, so existence stays unprobeable to outsiders; the
+    // unique index re-checks it inside the save transaction (RNF-07).
+    const existingReview =
+      await this.attempts.findEvidenceReviewByEvidenceId(evidenceId);
+    if (existingReview !== null) {
+      throw new EvidenceAlreadyReviewedError(evidenceId);
+    }
+
+    const result = verifyEvidence(
+      attempt,
+      mission,
+      evidence,
+      reviewerId,
+      reviewerRoles,
+      decision,
+      feedback,
+      this.idGenerator.next(),
+      this.idGenerator.next(),
+      now,
+    );
+
+    const events = [evidenceReviewed(result.attempt, mission, result.review)];
+    if (
+      result.attempt.status === 'SUCCEEDED' ||
+      result.attempt.status === 'EXPIRED'
+    ) {
+      events.push(attemptFinished(result.attempt, mission));
+    }
+
+    try {
+      await this.attempts.save(result.attempt, {
+        events,
+        evidenceReview: result.review,
+        xpAward: result.xpAward ?? undefined,
+        reviewIdempotency: scope,
+      });
+    } catch (error) {
+      // A concurrent retry with the same key won the race: answer as its
+      // replay instead of a concurrency conflict (RNF-07).
+      if (
+        error instanceof AttemptConcurrentModificationError &&
+        scope !== undefined
+      ) {
+        const replay = await this.reviewReplay(scope, now);
+        if (replay !== null) return replay;
+      }
+      throw error;
+    }
+
+    return toMissionParticipantView(result.attempt, mission, now);
+  }
+
   private async acceptNew(
     command: AcceptMissionCommand,
     scope: AcceptIdempotencyScope | undefined,
@@ -266,6 +388,19 @@ export class AttemptsService {
     now: Date,
   ): Promise<MissionParticipantView | null> {
     const existingId = await this.idempotency.findAttemptId(scope);
+    if (existingId === null) return null;
+    const existing = await this.requireAttempt(existingId);
+    const mission = await this.requireMission(existing.missionId);
+    const reconciled = await this.reconcileAndSave(existing, mission, now);
+    return toMissionParticipantView(reconciled, mission, now);
+  }
+
+  /** The attempt of the review recorded under `scope`, or null when the key is new. */
+  private async reviewReplay(
+    scope: ReviewIdempotencyScope,
+    now: Date,
+  ): Promise<MissionParticipantView | null> {
+    const existingId = await this.reviewIdempotency.findAttemptId(scope);
     if (existingId === null) return null;
     const existing = await this.requireAttempt(existingId);
     const mission = await this.requireMission(existing.missionId);

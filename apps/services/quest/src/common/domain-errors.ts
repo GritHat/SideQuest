@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   ForbiddenException,
   GoneException,
@@ -9,6 +10,7 @@ import {
 
 import {
   AttemptAlreadyExistsError,
+  AttemptConcurrentModificationError,
   AttemptError,
   AttemptExpiredError,
   AttemptNotFoundError,
@@ -17,6 +19,10 @@ import {
   MissionUnavailableError,
   ObjectiveNotFoundError,
   ObjectiveRequiresEvidenceError,
+  EvidenceAlreadyReviewedError,
+  EvidenceNotFoundError,
+  ForbiddenEvidenceVerificationError,
+  InvalidEvidenceFeedbackError,
 } from '../attempts/domain/attempt.errors.js';
 import {
   ForbiddenMissionActionError,
@@ -89,6 +95,23 @@ function attemptToHttp(error: AttemptError): HttpException | undefined {
     return new NotFoundException(error.message);
   }
   if (error instanceof ObjectiveRequiresEvidenceError) {
+    return new ConflictException(error.message);
+  }
+  if (error instanceof EvidenceNotFoundError) {
+    return new NotFoundException(error.message);
+  }
+  if (error instanceof ForbiddenEvidenceVerificationError) {
+    return new ForbiddenException(error.message);
+  }
+  if (error instanceof InvalidEvidenceFeedbackError) {
+    return new BadRequestException(error.message);
+  }
+  if (error instanceof EvidenceAlreadyReviewedError) {
+    return new ConflictException(error.message);
+  }
+  if (error instanceof AttemptConcurrentModificationError) {
+    // ADR-06 optimistic concurrency: retry with the same Idempotency-Key
+    // (the service replays when the winner used the same key).
     return new ConflictException(error.message);
   }
   return undefined;

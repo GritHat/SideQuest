@@ -1,6 +1,7 @@
 import {
   questAttemptAcceptedV1,
   questAttemptFinishedV1,
+  questEvidenceReviewedV1,
 } from '@sidequest/contracts';
 
 import {
@@ -10,6 +11,7 @@ import {
 import type { Mission } from '../../missions/domain/mission.js';
 import type { Attempt } from '../domain/attempt.js';
 import { isFinalAttemptStatus } from '../domain/attempt.types.js';
+import type { EvidenceReview } from '../domain/attempt.types.js';
 
 /**
  * quest.attempt.accepted.v1 (UC-04.1 step 6): the author is notified. Ids, the
@@ -63,5 +65,33 @@ export function attemptFinished(
       finishedAt: finishedAt.toISOString(),
     },
     finishedAt,
+  );
+}
+
+/**
+ * quest.evidence.reviewed.v1 (UC-04.2 step 7): the author is notified about
+ * the reviewed evidence. Only the mission and explorer ids, the outcome and the
+ * review date are sent.
+ */
+export function evidenceReviewed(
+  attempt: Attempt,
+  mission: Mission,
+  review: EvidenceReview,
+): OutboxMessage {
+  return outboxMessage(
+    questEvidenceReviewedV1,
+    {
+      evidenceId: review.evidenceId,
+      attemptId: attempt.id,
+      missionId: mission.id,
+      missionTitle: mission.title,
+      objectiveId: review.objectiveId,
+      explorerId: attempt.explorerId,
+      reviewerId: review.reviewerId,
+      decision: review.decision,
+      feedback: review.feedback,
+      reviewedAt: review.reviewedAt.toISOString(),
+    },
+    review.reviewedAt,
   );
 }
