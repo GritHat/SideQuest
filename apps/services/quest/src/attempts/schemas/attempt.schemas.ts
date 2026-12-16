@@ -120,3 +120,23 @@ export function toMissionParticipantView(
     },
   });
 }
+
+/** GET /attempts/me (R04, UC-06.1): paginated list of the caller's attempts. */
+export const listMyAttemptsQuerySchema = z
+  .object({
+    status: z.enum(ATTEMPT_STATUSES).optional(),
+    limit: z.coerce.number().int().min(1).max(50).default(20),
+    offset: z.coerce.number().int().min(0).default(0),
+  })
+  .strict();
+
+export type ListMyAttemptsQueryDto = z.infer<typeof listMyAttemptsQuerySchema>;
+
+export const missionParticipantPageSchema = z.object({
+  items: z.array(missionParticipantViewSchema),
+  total: z.number().int().min(0),
+});
+
+export type MissionParticipantPage = z.infer<
+  typeof missionParticipantPageSchema
+>;

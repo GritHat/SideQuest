@@ -16,6 +16,7 @@ import {
 } from '../domain/attempt.errors.js';
 import {
   idempotencyKeySchema,
+  listMyAttemptsQuerySchema,
   MAX_IDEMPOTENCY_KEY_LENGTH,
 } from '../schemas/attempt.schemas.js';
 import {
@@ -464,5 +465,134 @@ describe('AttemptsService (R04, UC-04.1 – UC-04.3, RNF-07)', () => {
         durationMs: 10 * 60_000,
       },
     });
+  });
+
+  it('lists only the caller attempts newest first, reconciles overdue ones on read (A-06), filters by status and paginates', async () => {
+    const { attempts, missions, clock, service } = createFixture();
+    const createdAt = new Date('2026-12-07T09:00:00.000Z');
+    const ordinaryMission = publishMission(
+      createDraftMission(
+        {
+          id: 'mission-ordinary-2',
+          authorId: AUTHOR_ID,
+          title: 'Afternoon Walk',
+          presentation: 'No timer.',
+          category: 'URBAN',
+          difficulty: 'EASY',
+          mode: 'ORDINARY',
+          objectives: [
+            {
+              id: 'obj-ord-1',
+              order: 1,
+              title: 'Reach the park',
+              description: 'Walk to the park',
+              kind: 'SELF_REPORTED',
+              evidenceFormat: null,
+            },
+          ],
+        },
+        createdAt,
+      ),
+      AUTHOR_ID,
+      createdAt,
+    );
+    missions.seed(ordinaryMission);
+
+    // EXPLORER_1 accepts the 10-minute secret mission, then 2m later the ordinary mission.
+    const a1 = await service.acceptMission({
+      missionId: 'mission-secret-1',
+      explorerId: EXPLORER_1,
+    });
+    // Another explorer's attempt must never appear in EXPLORER_1's list or be expired by it.
+    const other = await service.acceptMission({
+      missionId: 'mission-secret-1',
+      explorerId: EXPLORER_2,
+    });
+    clock.advanceBy(2 * 60_000);
+    const a2 = await service.acceptMission({
+      missionId: 'mission-ordinary-2',
+      explorerId: EXPLORER_1,
+    });
+
+    // Advance to T+10m: a1 (deadline 10:10) is now overdue; a2 has no deadline.
+    clock.advanceBy(8 * 60_000);
+
+    const all = await service.listForExplorer(EXPLORER_1, {
+      limit: 20,
+      offset: 0,
+    });
+    expect(all.total).toBe(2);
+    expect(all.items.map((item) => [item.attemptId, item.status])).toEqual([
+      [a2.attemptId, 'IN_PROGRESS'],
+      [a1.attemptId, 'EXPIRED'],
+    ]);
+    expect(all.items[1].remainingMs).toBe(0);
+    // Other explorer's attempt was not touched by EXPLORER_1's read.
+    expect((await attempts.findById(other.attemptId))?.status).toBe(
+      'IN_PROGRESS',
+    );
+    // Outbox recorded the expiration event for a1 once.
+    expect(
+      attempts.events.filter(
+        (event) =>
+          event.definition.type === 'quest.attempt.finished.v1' &&
+          (event.payload as { attemptId?: string }).attemptId === a1.attemptId,
+      ),
+    ).toHaveLength(1);
+
+    // Status filter sees reconciled statuses accurately.
+    const onlyExpired = await service.listForExplorer(EXPLORER_1, {
+      status: 'EXPIRED',
+      limit: 20,
+      offset: 0,
+    });
+    expect(onlyExpired.total).toBe(1);
+    expect(onlyExpired.items.map((item) => item.attemptId)).toEqual([
+      a1.attemptId,
+    ]);
+
+    const onlyActive = await service.listForExplorer(EXPLORER_1, {
+      status: 'IN_PROGRESS',
+      limit: 20,
+      offset: 0,
+    });
+    expect(onlyActive.total).toBe(1);
+    expect(onlyActive.items.map((item) => item.attemptId)).toEqual([
+      a2.attemptId,
+    ]);
+
+    // Pagination preserves total and newest-first order.
+    const page1 = await service.listForExplorer(EXPLORER_1, {
+      limit: 1,
+      offset: 0,
+    });
+    expect(page1.total).toBe(2);
+    expect(page1.items.map((item) => item.attemptId)).toEqual([a2.attemptId]);
+
+    const page2 = await service.listForExplorer(EXPLORER_1, {
+      limit: 1,
+      offset: 1,
+    });
+    expect(page2.total).toBe(2);
+    expect(page2.items.map((item) => item.attemptId)).toEqual([a1.attemptId]);
+  });
+
+  it('validates listMyAttemptsQuerySchema bounds and strict mode', () => {
+    expect(listMyAttemptsQuerySchema.parse({})).toEqual({
+      limit: 20,
+      offset: 0,
+    });
+    expect(listMyAttemptsQuerySchema.safeParse({ limit: 51 }).success).toBe(
+      false,
+    );
+    expect(listMyAttemptsQuerySchema.safeParse({ offset: -1 }).success).toBe(
+      false,
+    );
+    expect(
+      listMyAttemptsQuerySchema.safeParse({ status: 'UNKNOWN' }).success,
+    ).toBe(false);
+    expect(listMyAttemptsQuerySchema.safeParse({ extra: 'nope' }).success).toBe(
+      false,
+    );
   });
 });
