@@ -3,7 +3,9 @@ import type { Mission } from '../../missions/domain/mission.js';
 import type {
   AcceptIdempotencyScope,
   AcceptIdempotencyStore,
+  AttemptListQuery,
   AttemptMissionReader,
+  AttemptPage,
   AttemptRepository,
   AttemptSaveOptions,
 } from '../application/attempt.repository.js';
@@ -38,11 +40,36 @@ export class InMemoryAttemptRepository implements AttemptRepository {
     return null;
   }
 
-  async findOverdueInProgress(now: Date): Promise<Attempt[]> {
+  async findByExplorer(
+    explorerId: string,
+    query: AttemptListQuery,
+  ): Promise<AttemptPage> {
+    const matched = [...this.store.values()]
+      .filter(
+        (attempt) =>
+          attempt.explorerId === explorerId &&
+          (query.status === undefined || attempt.status === query.status),
+      )
+      .sort(
+        (a, b) =>
+          b.acceptedAt.getTime() - a.acceptedAt.getTime() ||
+          b.id.localeCompare(a.id),
+      );
+    return {
+      items: matched.slice(query.offset, query.offset + query.limit),
+      total: matched.length,
+    };
+  }
+
+  async findOverdueInProgress(
+    now: Date,
+    explorerId?: string,
+  ): Promise<Attempt[]> {
     const overdue: Attempt[] = [];
     for (const attempt of this.store.values()) {
       if (
         attempt.status === 'IN_PROGRESS' &&
+        (explorerId === undefined || attempt.explorerId === explorerId) &&
         isAttemptExpiredAt(attempt, now)
       ) {
         overdue.push(attempt);

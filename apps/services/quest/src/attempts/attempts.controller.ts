@@ -7,6 +7,7 @@ import {
   HttpCode,
   Param,
   Post,
+  Query,
 } from '@nestjs/common';
 import { CurrentUser } from '@nestjs/authentication';
 import {
@@ -29,7 +30,10 @@ import type { AuthUser } from '../auth/jwt-auth.provider.js';
 import { AttemptsService } from './application/attempts.service.js';
 import {
   idempotencyKeySchema,
+  type ListMyAttemptsQueryDto,
+  listMyAttemptsQuerySchema,
   MAX_IDEMPOTENCY_KEY_LENGTH,
+  missionParticipantPageSchema,
   missionParticipantViewSchema,
 } from './schemas/attempt.schemas.js';
 
@@ -86,6 +90,21 @@ export class AttemptsController {
       explorerId: user.id,
       idempotencyKey: parseIdempotencyKey(idempotencyKey),
     });
+  }
+
+  @Get('attempts/me')
+  @ApiOperation({
+    summary: "List the signed-in explorer's own attempts (UC-04.2, UC-06.1)",
+    description:
+      'Newest accepted first, paginated with limit/offset and optional status filter. ' +
+      'Overdue attempts are reconciled as EXPIRED on read (A-06).',
+  })
+  @ApiOkResponse({ standardSchema: missionParticipantPageSchema })
+  listMine(
+    @CurrentUser() user: AuthUser,
+    @Query({ schema: listMyAttemptsQuerySchema }) query: ListMyAttemptsQueryDto,
+  ) {
+    return this.attempts.listForExplorer(user.id, query);
   }
 
   @Get('attempts/:id')
