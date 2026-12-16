@@ -5,7 +5,6 @@ import type { LeaderboardEntry, LeaderboardReader } from './leaderboard.js';
 import type { LeaderboardCriterion } from './leaderboard-period.js';
 
 interface RankedRow {
-  userId: string;
   username: string;
   score: number;
   rank: number;
@@ -30,7 +29,7 @@ export class PrismaLeaderboardRepository implements LeaderboardReader {
   ): Promise<LeaderboardEntry[]> {
     const rows = await this.prisma.$queryRaw<RankedRow[]>(Prisma.sql`
       ${rankedCte(criterion, windowStart)}
-      SELECT "userId", "username", score, rank
+      SELECT "username", score, rank
       FROM ranked
       ORDER BY rank ASC, "username" ASC
       LIMIT ${limit}
@@ -45,7 +44,7 @@ export class PrismaLeaderboardRepository implements LeaderboardReader {
   ): Promise<LeaderboardEntry | null> {
     const rows = await this.prisma.$queryRaw<RankedRow[]>(Prisma.sql`
       ${rankedCte(criterion, windowStart)}
-      SELECT "userId", "username", score, rank
+      SELECT "username", score, rank
       FROM ranked
       WHERE "userId" = ${userId}::uuid
     `);
@@ -93,7 +92,6 @@ function rankedCte(
 function toEntry(row: RankedRow): LeaderboardEntry {
   return {
     rank: row.rank,
-    userId: row.userId,
     username: row.username,
     score: row.score,
   };

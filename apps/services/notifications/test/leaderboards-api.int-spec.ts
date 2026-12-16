@@ -134,12 +134,15 @@ describe('Leaderboards API (/api/notifications/leaderboards, R16)', () => {
       period: 'week',
       windowStart: '2026-12-13T23:00:00.000Z',
       items: [
-        { rank: 1, userId: alice, username: 'alice', score: 300 },
-        { rank: 2, userId: bob, username: 'bob', score: 200 },
-        { rank: 2, userId: carol, username: 'carol', score: 200 },
-        { rank: 4, userId: dave, username: 'dave', score: 100 },
+        { rank: 1, username: 'alice', score: 300 },
+        { rank: 2, username: 'bob', score: 200 },
+        { rank: 2, username: 'carol', score: 200 },
+        { rank: 4, username: 'dave', score: 100 },
       ],
     });
+    // A-07: internal userIds must never leak in public leaderboard responses.
+    expect(JSON.stringify(res.body)).not.toContain(alice);
+    expect(JSON.stringify(res.body)).not.toContain('userId');
   });
 
   it('supports missions criterion and Europe/Rome week/month/all_time windows (RD-10)', async () => {
@@ -183,8 +186,8 @@ describe('Leaderboards API (/api/notifications/leaderboards, R16)', () => {
       .get('/api/notifications/leaderboards?criterion=missions&period=week')
       .expect(200);
     expect(weekMissions.body.items).toEqual([
-      { rank: 1, userId: alice, username: 'alice', score: 2 },
-      { rank: 2, userId: bob, username: 'bob', score: 1 },
+      { rank: 1, username: 'alice', score: 2 },
+      { rank: 2, username: 'bob', score: 1 },
     ]);
 
     const monthXp = await http()
@@ -193,8 +196,8 @@ describe('Leaderboards API (/api/notifications/leaderboards, R16)', () => {
     expect(monthXp.body).toMatchObject({
       windowStart: '2026-11-30T23:00:00.000Z',
       items: [
-        { rank: 1, userId: bob, username: 'bob', score: 250 },
-        { rank: 2, userId: alice, username: 'alice', score: 100 },
+        { rank: 1, username: 'bob', score: 250 },
+        { rank: 2, username: 'alice', score: 100 },
       ],
     });
 
@@ -204,8 +207,8 @@ describe('Leaderboards API (/api/notifications/leaderboards, R16)', () => {
     expect(allTimeXp.body).toMatchObject({
       windowStart: null,
       items: [
-        { rank: 1, userId: bob, username: 'bob', score: 650 },
-        { rank: 2, userId: alice, username: 'alice', score: 100 },
+        { rank: 1, username: 'bob', score: 650 },
+        { rank: 2, username: 'alice', score: 100 },
       ],
     });
   });
@@ -247,7 +250,7 @@ describe('Leaderboards API (/api/notifications/leaderboards, R16)', () => {
 
     const res = await http().get('/api/notifications/leaderboards').expect(200);
     expect(res.body.items).toEqual([
-      { rank: 1, userId: active, username: 'active_explorer', score: 100 },
+      { rank: 1, username: 'active_explorer', score: 100 },
     ]);
   });
 
@@ -286,7 +289,6 @@ describe('Leaderboards API (/api/notifications/leaderboards, R16)', () => {
       windowStart: '2026-12-13T23:00:00.000Z',
       entry: {
         rank: 51,
-        userId: explorer51,
         username: 'explorer_51',
         score: 10,
       },
@@ -311,6 +313,14 @@ describe('Leaderboards API (/api/notifications/leaderboards, R16)', () => {
       .get('/api/notifications/leaderboards?criterion=invalid&period=decade')
       .expect(400);
     expect(badQuery.headers['content-type']).toContain(
+      'application/problem+json',
+    );
+
+    // Strict query schema: misspelled/unknown parameters must be rejected with 400.
+    const unknownParam = await http()
+      .get('/api/notifications/leaderboards?periodo=month')
+      .expect(400);
+    expect(unknownParam.headers['content-type']).toContain(
       'application/problem+json',
     );
   });

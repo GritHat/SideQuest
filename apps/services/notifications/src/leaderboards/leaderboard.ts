@@ -8,7 +8,6 @@ export const LEADERBOARD_TOP_LIMIT = 50;
 
 export interface LeaderboardEntry {
   rank: number;
-  userId: string;
   username: string;
   score: number;
 }

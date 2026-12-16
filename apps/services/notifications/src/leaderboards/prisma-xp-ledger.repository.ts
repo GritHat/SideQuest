@@ -22,9 +22,12 @@ export class PrismaXpLedgerRepository {
         where: { attemptId: draft.attemptId, xpDelta: { gt: 0 } },
         select: { occurredAt: true },
       });
-      if (original) {
-        occurredAt = original.occurredAt;
+      if (!original) {
+        throw new Error(
+          `Original XP credit for attempt ${draft.attemptId} not found yet; retry compensation after credit arrives`,
+        );
       }
+      occurredAt = original.occurredAt;
     }
 
     const { count } = await tx.xpLedgerEntry.createMany({

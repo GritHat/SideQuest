@@ -8,16 +8,17 @@ import {
 export const leaderboardCriterionSchema = z.enum(LEADERBOARD_CRITERIA);
 export const leaderboardPeriodSchema = z.enum(LEADERBOARD_PERIODS);
 
-export const leaderboardQuerySchema = z.object({
-  criterion: leaderboardCriterionSchema.default('xp'),
-  period: leaderboardPeriodSchema.default('week'),
-});
+export const leaderboardQuerySchema = z
+  .object({
+    criterion: leaderboardCriterionSchema.default('xp'),
+    period: leaderboardPeriodSchema.default('week'),
+  })
+  .strict();
 export type LeaderboardQueryDto = z.infer<typeof leaderboardQuerySchema>;
 
-/** Public leaderboard entry (A-07, RNF-05: nickname only, never email or personal data). */
+/** Public leaderboard entry (A-07, RNF-05: nickname only, never userId, email or personal data). */
 export const leaderboardEntrySchema = z.object({
   rank: z.number().int().min(1),
-  userId: z.uuid(),
   username: z.string(),
   score: z.number().int().min(1),
 });

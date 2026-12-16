@@ -7,7 +7,7 @@
 
 ## 1. Avanzamento requisiti
 
-- **Completati:** 5 · **In corso:** 3 · **Da iniziare:** 6 (totale: 14)
+- **Completati:** 4 · **In corso:** 4 · **Da iniziare:** 6 (totale: 14)
 
 | ID | Area | Servizio | Requisito | Stato | Fatto su `development` | Cosa manca |
 |---|---|---|---|---|---|---|
@@ -17,7 +17,7 @@
 | **R04** | Nucleo comune | `quest` | Accettazione e missioni segrete a tempo (UC-04.1) | 🟢 Completo | Dominio puro, ciclo di vita e scadenza RD-06/A-03, AttemptsService, persistenza Prisma (attempts, attempt_objective_progress, accept_idempotency_keys), eventi outbox (accepted/finished), job periodico scadenze A-06 (AttemptExpirationScheduler), AttemptsController HTTP (accept con Idempotency-Key, GET /attempts/me, GET /attempts/:id, abandon) e test integrazione API | — |
 | **R05** | Nucleo comune | `quest` | Progressi, prove fotografiche e verifica | 🟡 In corso | Stati progresso obiettivi nel modello Attempt; AttemptsService completa idempotentemente gli obiettivi SELF_REPORTED con controlli proprietario e scadenza; API autenticata per consultare i progressi e completare un obiettivo; test unit e OpenAPI aggiornato | Allegare prove testuali o fotografiche, validazione (≤ 5 MB + magic bytes), EvidenceStoragePort su bytea, verifica dell'autore con motivazione RD-07, determinazione dell'esito finale e assegnazione XP una sola volta, test HTTP e integrazione |
 | **R06** | Nucleo comune | `notifications` | Area personale e notifiche in tempo reale | 🟢 Completo | Inbox persistente e idempotente, API elenco/lettura, SSE con Last-Event-ID, JWKS locale, consumer JetStream quest.*, proiezione user_profiles da identity.user.* | — |
-| **R16** | Pacchetto D | `notifications` | Classifiche | 🟢 Completo | Proiezione user_profiles; tabella xp_ledger append-only con compensazione su invalidazione RD-09; finestre calendario Europe/Rome (week/month/all_time); query SQL a finestra RANK() (parità 1-2-2-4, esclusione account DISABLED RD-12); API pubblica GET /leaderboards (top 50) + GET /leaderboards/me autenticata, OpenAPI e test unit/integrazione | — |
+| **R16** | Pacchetto D | `notifications` | Classifiche | 🟡 In corso | Proiezione user_profiles; tabella xp_ledger append-only con compensazione su invalidazione RD-09 (con retry su arrivo fuori ordine); finestre calendario Europe/Rome (week/month/all_time); query SQL a finestra RANK() (parità 1-2-2-4, esclusione account DISABLED RD-12); API pubblica GET /leaderboards (top 50, solo nickname A-07) + GET /leaderboards/me autenticata, OpenAPI e test unit/integrazione | Emissione in quest degli eventi quest.attempt.finished.v1 (esito SUCCEEDED, con R05) e quest.attempt.invalidated.v1 (RD-09) per popolare la classifica con dati reali |
 | **R17** | Pacchetto D | `notifications` | Badge e traguardi | ⚪ Da iniziare | — | Tabella badge_awards, motore dichiarativo dei 6 badge RD-11, assegnazione idempotente + notifica, revoca su invalidazione A-17, API catalogo e progresso |
 | **R18** | Pacchetto D | `notifications` | Statistiche personali | ⚪ Da iniziare | — | Proiezione user_stats (completate, fallite, tempo medio, top 3 categorie, ultime 12 settimane RD-13), endpoint privato solo proprietario A-18 |
 | **R19** | Pacchetto E | `quest` | Percorsi di missioni | ⚪ Da iniziare | — | Tabelle trails/trail_steps/iscrizioni, dominio 2–10 tappe e sblocco sequenziale RD-14, gestione tappe fallite/ritirate A-19/A-20, API HTTP |

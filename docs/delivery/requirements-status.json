@@ -64,9 +64,9 @@
       "area": "Pacchetto D",
       "service": "notifications",
       "title": "Classifiche",
-      "status": "done",
-      "done": "Proiezione user_profiles; tabella xp_ledger append-only con compensazione su invalidazione RD-09; finestre calendario Europe/Rome (week/month/all_time); query SQL a finestra RANK() (parità 1-2-2-4, esclusione account DISABLED RD-12); API pubblica GET /leaderboards (top 50) + GET /leaderboards/me autenticata, OpenAPI e test unit/integrazione",
-      "remaining": "—"
+      "status": "in_progress",
+      "done": "Proiezione user_profiles; tabella xp_ledger append-only con compensazione su invalidazione RD-09 (con retry su arrivo fuori ordine); finestre calendario Europe/Rome (week/month/all_time); query SQL a finestra RANK() (parità 1-2-2-4, esclusione account DISABLED RD-12); API pubblica GET /leaderboards (top 50, solo nickname A-07) + GET /leaderboards/me autenticata, OpenAPI e test unit/integrazione",
+      "remaining": "Emissione in quest degli eventi quest.attempt.finished.v1 (esito SUCCEEDED, con R05) e quest.attempt.invalidated.v1 (RD-09) per popolare la classifica con dati reali"
     },
     {
       "id": "R17",
