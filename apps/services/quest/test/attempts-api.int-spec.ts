@@ -298,4 +298,103 @@ describe('Attempts API (/api/quests)', () => {
       .expect(400);
     expect(invalid.type).toBe('application/problem+json');
   });
+
+  it('verifies evidence over HTTP and awards XP once', async () => {
+    clock.set('2026-12-13T10:00:00.000Z');
+    const created = await http()
+      .post('/api/quests/missions')
+      .set(as(author))
+      .send({
+        title: 'Photo gate mission',
+        presentation: 'Photograph the historic gate',
+        category: 'URBAN',
+        difficulty: 'MEDIUM',
+        mode: 'SECRET_TIMED',
+        durationMinutes: 30,
+        location: { lat: 45.0703, lng: 7.6869 },
+        objectives: [
+          {
+            order: 1,
+            title: 'Photograph gate',
+            description: 'Submit a clear photo',
+            kind: 'EVIDENCE_REQUIRED',
+            evidenceFormat: 'IMAGE',
+          },
+        ],
+      })
+      .expect(201);
+    const missionId = created.body.id as string;
+    missionIds.push(missionId);
+    const objectiveId = created.body.objectives[0].id as string;
+
+    await http()
+      .post(`/api/quests/missions/${missionId}/publish`)
+      .set(as(author))
+      .expect(200);
+
+    const explorer = ids.next();
+    const accepted = await http()
+      .post(`/api/quests/missions/${missionId}/accept`)
+      .set(as(explorer))
+      .expect(201);
+    const attemptId = accepted.body.attemptId as string;
+
+    const prisma = app.get(PrismaService);
+    await prisma.attempt.update({
+      where: { id: attemptId },
+      data: { status: 'IN_REVIEW' },
+    });
+    await prisma.attemptObjectiveProgress.update({
+      where: {
+        attemptId_objectiveId: { attemptId, objectiveId },
+      },
+      data: { status: 'SUBMITTED', completedAt: null },
+    });
+    const evidenceId = ids.next();
+    await prisma.evidenceSubmission.create({
+      data: {
+        id: evidenceId,
+        attemptId,
+        objectiveId,
+        submittedAt: clock.now(),
+      },
+    });
+
+    const route = `/api/quests/attempts/${attemptId}/evidence/${evidenceId}/review`;
+
+    await http().post(route).send({ decision: 'APPROVED' }).expect(401);
+    await http()
+      .post(route)
+      .set(as(explorer))
+      .send({ decision: 'APPROVED' })
+      .expect(403);
+    await http()
+      .post(`/api/quests/attempts/${attemptId}/evidence/${ids.next()}/review`)
+      .set(as(author))
+      .send({ decision: 'APPROVED' })
+      .expect(404);
+    await http()
+      .post(route)
+      .set(as(author))
+      .send({ decision: 'REJECTED' })
+      .expect(400);
+
+    const approved = await http()
+      .post(route)
+      .set(as(author))
+      .send({ decision: 'APPROVED' })
+      .expect(200);
+    expect(approved.body.status).toBe('SUCCEEDED');
+
+    const ledger = await prisma.xpLedgerEntry.findUnique({
+      where: { attemptId },
+    });
+    expect(ledger?.xp).toBe(120);
+
+    await http()
+      .post(route)
+      .set(as(author))
+      .send({ decision: 'APPROVED' })
+      .expect(409);
+  });
 });

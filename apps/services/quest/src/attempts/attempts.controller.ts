@@ -1,6 +1,7 @@
 import {
   applyDecorators,
   BadRequestException,
+  Body,
   Controller,
   Get,
   Headers,
@@ -35,6 +36,8 @@ import {
   MAX_IDEMPOTENCY_KEY_LENGTH,
   missionParticipantPageSchema,
   missionParticipantViewSchema,
+  evidenceReviewInputSchema,
+  type EvidenceReviewInputDto,
 } from './schemas/attempt.schemas.js';
 
 const uuidSchema = z.uuid();
@@ -165,6 +168,42 @@ export class AttemptsController {
     @Param('id', { schema: uuidSchema }) id: string,
   ) {
     return this.attempts.abandon(id, user.id);
+  }
+
+  @Post('attempts/:attemptId/evidence/:evidenceId/review')
+  @HttpCode(200)
+  @Authenticated()
+  @ApiOperation({
+    summary: 'Approve or reject submitted evidence (UC-05.3)',
+  })
+  @ApiOkResponse({ standardSchema: missionParticipantViewSchema })
+  @ApiForbiddenResponse({
+    description: 'The caller is neither the mission author nor an admin',
+  })
+  @ApiNotFoundResponse({
+    description: 'No such attempt or evidence submission',
+  })
+  @ApiConflictResponse({
+    description:
+      'Evidence was already reviewed or the attempt is not IN_REVIEW',
+  })
+  @ApiBadRequestResponse({
+    description: 'Rejected evidence requires feedback up to 500 characters',
+  })
+  reviewEvidence(
+    @CurrentUser() user: AuthUser,
+    @Param('attemptId', { schema: uuidSchema }) attemptId: string,
+    @Param('evidenceId', { schema: uuidSchema }) evidenceId: string,
+    @Body({ schema: evidenceReviewInputSchema }) input: EvidenceReviewInputDto,
+  ) {
+    return this.attempts.reviewEvidence(
+      attemptId,
+      evidenceId,
+      user.id,
+      user.roles,
+      input.decision,
+      input.feedback ?? null,
+    );
   }
 }
 

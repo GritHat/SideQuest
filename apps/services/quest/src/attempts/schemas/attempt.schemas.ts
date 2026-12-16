@@ -10,10 +10,12 @@ import { computeRemainingMs } from '../domain/attempt.lifecycle.js';
 import type { Attempt } from '../domain/attempt.js';
 import {
   ATTEMPT_STATUSES,
+  EVIDENCE_DECISIONS,
   OBJECTIVE_PROGRESS_STATUSES,
 } from '../domain/attempt.types.js';
 
 export const MAX_IDEMPOTENCY_KEY_LENGTH = 128;
+export const MAX_EVIDENCE_FEEDBACK_LENGTH = 500;
 
 export const idempotencyKeySchema = z
   .string()
@@ -140,3 +142,17 @@ export const missionParticipantPageSchema = z.object({
 export type MissionParticipantPage = z.infer<
   typeof missionParticipantPageSchema
 >;
+
+export const evidenceReviewInputSchema = z
+  .object({
+    decision: z.enum(EVIDENCE_DECISIONS),
+    feedback: z
+      .string()
+      .trim()
+      .max(MAX_EVIDENCE_FEEDBACK_LENGTH)
+      .nullable()
+      .optional(),
+  })
+  .strict();
+
+export type EvidenceReviewInputDto = z.infer<typeof evidenceReviewInputSchema>;

@@ -13,6 +13,9 @@ import {
   InvalidAttemptTransitionError,
   MissionUnavailableError,
   ObjectiveNotFoundError,
+  EvidenceAlreadyReviewedError,
+  ForbiddenEvidenceVerificationError,
+  InvalidEvidenceFeedbackError,
 } from '../domain/attempt.errors.js';
 import {
   idempotencyKeySchema,
@@ -42,6 +45,12 @@ function createFixture() {
     'attempt-2',
     'attempt-3',
     'attempt-4',
+    'review-1',
+    'xp-1',
+    'review-2',
+    'xp-2',
+    'review-3',
+    'xp-3',
   ]);
   const service = new AttemptsService(
     attempts,
@@ -594,5 +603,126 @@ describe('AttemptsService (R04, UC-04.1 – UC-04.3, RNF-07)', () => {
     expect(listMyAttemptsQuerySchema.safeParse({ extra: 'nope' }).success).toBe(
       false,
     );
+  });
+
+  it('UC-05.3: approves evidence, succeeds the attempt and awards XP once', async () => {
+    const { attempts, service } = createFixture();
+    const accepted = await service.acceptMission({
+      missionId: 'mission-secret-1',
+      explorerId: EXPLORER_1,
+    });
+    const current = await attempts.findById(accepted.attemptId);
+    if (current === null) throw new Error('attempt missing');
+
+    const inReview = {
+      ...current,
+      status: 'IN_REVIEW' as const,
+      objectivesProgress: current.objectivesProgress.map((progress, index) =>
+        index === 0
+          ? {
+              ...progress,
+              status: 'COMPLETED' as const,
+              completedAt: new Date(),
+            }
+          : { ...progress, status: 'SUBMITTED' as const, completedAt: null },
+      ),
+    };
+    await attempts.save(inReview);
+    attempts.seedEvidence({
+      id: 'evidence-1',
+      attemptId: accepted.attemptId,
+      objectiveId: 'obj-2',
+      submittedAt: new Date(),
+    });
+
+    const approved = await service.reviewEvidence(
+      accepted.attemptId,
+      'evidence-1',
+      AUTHOR_ID,
+      ['user'],
+      'APPROVED',
+      null,
+    );
+
+    expect(approved.status).toBe('SUCCEEDED');
+    expect(approved.finishedAt).not.toBeNull();
+    expect(attempts.xpAwards.size).toBe(1);
+    expect([...attempts.xpAwards.values()][0]?.xp).toBe(200);
+
+    await expect(
+      service.reviewEvidence(
+        accepted.attemptId,
+        'evidence-1',
+        AUTHOR_ID,
+        ['user'],
+        'APPROVED',
+        null,
+      ),
+    ).rejects.toThrow(EvidenceAlreadyReviewedError);
+  });
+
+  it('UC-05.3: rejects evidence only with feedback and allows admin review', async () => {
+    const { attempts, service } = createFixture();
+    const accepted = await service.acceptMission({
+      missionId: 'mission-secret-1',
+      explorerId: EXPLORER_1,
+    });
+    const current = await attempts.findById(accepted.attemptId);
+    if (current === null) throw new Error('attempt missing');
+
+    const inReview = {
+      ...current,
+      status: 'IN_REVIEW' as const,
+      objectivesProgress: current.objectivesProgress.map((progress, index) =>
+        index === 0
+          ? {
+              ...progress,
+              status: 'COMPLETED' as const,
+              completedAt: new Date(),
+            }
+          : { ...progress, status: 'SUBMITTED' as const, completedAt: null },
+      ),
+    };
+    await attempts.save(inReview);
+    attempts.seedEvidence({
+      id: 'evidence-2',
+      attemptId: accepted.attemptId,
+      objectiveId: 'obj-2',
+      submittedAt: new Date(),
+    });
+
+    await expect(
+      service.reviewEvidence(
+        accepted.attemptId,
+        'evidence-2',
+        AUTHOR_ID,
+        ['user'],
+        'REJECTED',
+        null,
+      ),
+    ).rejects.toThrow(InvalidEvidenceFeedbackError);
+
+    await expect(
+      service.reviewEvidence(
+        accepted.attemptId,
+        'evidence-2',
+        EXPLORER_2,
+        ['user'],
+        'REJECTED',
+        'Not legible',
+      ),
+    ).rejects.toThrow(ForbiddenEvidenceVerificationError);
+
+    const rejected = await service.reviewEvidence(
+      accepted.attemptId,
+      'evidence-2',
+      'admin-1',
+      ['admin'],
+      'REJECTED',
+      'Not legible',
+    );
+    expect(rejected.status).toBe('IN_PROGRESS');
+    expect(rejected.mission.objectives[1]?.progressStatus).toBe('PENDING');
+    expect(attempts.xpAwards.size).toBe(0);
   });
 });

@@ -9,6 +9,8 @@ import {
   ForbiddenAttemptActionError,
   MissionUnavailableError,
   ObjectiveNotFoundError,
+  EvidenceAlreadyReviewedError,
+  EvidenceNotFoundError,
 } from '../domain/attempt.errors.js';
 import type { Attempt } from '../domain/attempt.js';
 import {
@@ -17,6 +19,7 @@ import {
   completeObjective as completeObjectiveProgress,
   createAttempt,
   reconcileAttemptExpiration,
+  verifyEvidence,
 } from '../domain/attempt.lifecycle.js';
 import {
   idempotencyKeySchema,
@@ -25,7 +28,11 @@ import {
   type MissionParticipantPage,
   type MissionParticipantView,
 } from '../schemas/attempt.schemas.js';
-import { attemptAccepted, attemptFinished } from './attempt-events.js';
+import {
+  attemptAccepted,
+  attemptFinished,
+  evidenceReviewed,
+} from './attempt-events.js';
 import {
   ACCEPT_IDEMPOTENCY_STORE,
   type AcceptIdempotencyScope,
@@ -35,6 +42,8 @@ import {
   type AttemptMissionReader,
   type AttemptRepository,
 } from './attempt.repository.js';
+import type { ActorRole } from '../../missions/domain/mission.types.js';
+import type { EvidenceDecision } from '../domain/attempt.types.js';
 
 export interface AcceptMissionCommand {
   readonly missionId: string;
@@ -224,6 +233,60 @@ export class AttemptsService {
     }
 
     return { expiredAttemptIds };
+  }
+
+  /** UC-05.3: the author or an admin approves/rejects submitted evidence. */
+  async reviewEvidence(
+    attemptId: string,
+    evidenceId: string,
+    reviewerId: string,
+    reviewerRoles: readonly ActorRole[],
+    decision: EvidenceDecision,
+    feedback: string | null,
+  ): Promise<MissionParticipantView> {
+    const now = this.clock.now();
+    const attempt = await this.requireAttempt(attemptId);
+    const mission = await this.requireMission(attempt.missionId);
+
+    const existingReview =
+      await this.attempts.findEvidenceReviewByEvidenceId(evidenceId);
+    if (existingReview !== null) {
+      throw new EvidenceAlreadyReviewedError(evidenceId);
+    }
+
+    const evidence = await this.attempts.findEvidenceById(evidenceId);
+    if (evidence === null) {
+      throw new EvidenceNotFoundError(evidenceId);
+    }
+
+    const result = verifyEvidence(
+      attempt,
+      mission,
+      evidence,
+      reviewerId,
+      reviewerRoles,
+      decision,
+      feedback,
+      this.idGenerator.next(),
+      this.idGenerator.next(),
+      now,
+    );
+
+    const events = [evidenceReviewed(result.attempt, mission, result.review)];
+    if (
+      result.attempt.status === 'SUCCEEDED' ||
+      result.attempt.status === 'EXPIRED'
+    ) {
+      events.push(attemptFinished(result.attempt, mission));
+    }
+
+    await this.attempts.save(result.attempt, {
+      events,
+      evidenceReview: result.review,
+      xpAward: result.xpAward ?? undefined,
+    });
+
+    return toMissionParticipantView(result.attempt, mission, now);
   }
 
   private async acceptNew(
