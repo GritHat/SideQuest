@@ -1,3 +1,33 @@
+export const EVIDENCE_DECISIONS = ['APPROVED', 'REJECTED'] as const;
+export type EvidenceDecision = (typeof EVIDENCE_DECISIONS)[number];
+
+export interface EvidenceSubmission {
+  readonly id: string;
+  readonly attemptId: string;
+  readonly objectiveId: string;
+  readonly submittedAt: Date;
+}
+
+export interface EvidenceReview {
+  readonly id: string;
+  readonly evidenceId: string;
+  readonly attemptId: string;
+  readonly objectiveId: string;
+  readonly reviewerId: string;
+  readonly decision: EvidenceDecision;
+  readonly feedback: string | null;
+  readonly reviewedAt: Date;
+}
+
+export interface XpAward {
+  readonly id: string;
+  readonly attemptId: string;
+  readonly missionId: string;
+  readonly explorerId: string;
+  readonly xp: number;
+  readonly awardedAt: Date;
+}
+
 export const ATTEMPT_STATUSES = [
   'IN_PROGRESS',
   'IN_REVIEW',

@@ -8,7 +8,11 @@ export type AttemptErrorCode =
   | 'ATTEMPT_EXPIRED'
   | 'INVALID_ATTEMPT_TRANSITION'
   | 'OBJECTIVE_NOT_FOUND'
-  | 'OBJECTIVE_REQUIRES_EVIDENCE';
+  | 'OBJECTIVE_REQUIRES_EVIDENCE'
+  | 'EVIDENCE_NOT_FOUND'
+  | 'FORBIDDEN_EVIDENCE_VERIFICATION'
+  | 'INVALID_EVIDENCE_FEEDBACK'
+  | 'EVIDENCE_ALREADY_REVIEWED';
 
 export abstract class AttemptError extends Error {
   abstract readonly code: AttemptErrorCode;
@@ -92,5 +96,37 @@ export class ObjectiveRequiresEvidenceError extends AttemptError {
 
   constructor(objectiveId: string) {
     super(`Objective "${objectiveId}" requires evidence`);
+  }
+}
+
+export class EvidenceNotFoundError extends AttemptError {
+  readonly code = 'EVIDENCE_NOT_FOUND' as const;
+
+  constructor(evidenceId: string) {
+    super(`Evidence "${evidenceId}" not found`);
+  }
+}
+
+export class ForbiddenEvidenceVerificationError extends AttemptError {
+  readonly code = 'FORBIDDEN_EVIDENCE_VERIFICATION' as const;
+
+  constructor(evidenceId: string) {
+    super(`Forbidden to verify evidence "${evidenceId}"`);
+  }
+}
+
+export class InvalidEvidenceFeedbackError extends AttemptError {
+  readonly code = 'INVALID_EVIDENCE_FEEDBACK' as const;
+
+  constructor(evidenceId: string, feedback: string) {
+    super(`Invalid feedback "${feedback}" for evidence "${evidenceId}"`);
+  }
+}
+
+export class EvidenceAlreadyReviewedError extends AttemptError {
+  readonly code = 'EVIDENCE_ALREADY_REVIEWED' as const;
+
+  constructor(evidenceId: string) {
+    super(`Evidence "${evidenceId}" has already been reviewed`);
   }
 }
