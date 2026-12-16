@@ -293,7 +293,7 @@ export class AttemptsService {
     assertEvidenceReviewer(attempt, mission, reviewerId, reviewerRoles);
 
     const evidence = await this.attempts.findEvidenceById(evidenceId);
-    if (evidence === null) {
+    if (evidence === null || evidence.attemptId !== attempt.id) {
       throw new EvidenceNotFoundError(evidenceId);
     }
     // After authorization, so existence stays unprobeable to outsiders; the

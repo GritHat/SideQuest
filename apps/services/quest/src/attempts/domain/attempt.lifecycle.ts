@@ -323,7 +323,7 @@ export function assertEvidenceReviewer(
     attempt.explorerId === reviewerId ||
     (mission.authorId !== reviewerId && !reviewerRoles.includes('admin'))
   ) {
-    throw new Errors.ForbiddenEvidenceVerificationError('requested');
+    throw new Errors.ForbiddenEvidenceVerificationError();
   }
 }
 

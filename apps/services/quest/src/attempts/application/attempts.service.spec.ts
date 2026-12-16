@@ -14,6 +14,7 @@ import {
   MissionUnavailableError,
   ObjectiveNotFoundError,
   EvidenceAlreadyReviewedError,
+  EvidenceNotFoundError,
   ForbiddenEvidenceVerificationError,
   InvalidEvidenceFeedbackError,
 } from '../domain/attempt.errors.js';
@@ -870,5 +871,53 @@ describe('AttemptsService (R04, UC-04.1 – UC-04.3, RNF-07)', () => {
         (event) => event.definition.type === 'quest.attempt.finished.v1',
       ),
     ).toHaveLength(1);
+  });
+
+  it('UC-05.3 + RNF-02: rejects cross-attempt evidence with 404 before checking review state and answers 403 to outsiders', async () => {
+    const { attempts, clock, service } = createFixture();
+    const first = await acceptInReview(attempts, service, clock);
+    attempts.seedEvidence({
+      id: 'evidence-1',
+      attemptId: first.attemptId,
+      objectiveId: 'obj-2',
+      submittedAt: clock.now(),
+    });
+    await service.reviewEvidence(
+      first.attemptId,
+      'evidence-1',
+      AUTHOR_ID,
+      ['user'],
+      'APPROVED',
+      null,
+    );
+
+    const second = await service.acceptMission({
+      missionId: 'mission-secret-1',
+      explorerId: EXPLORER_2,
+    });
+
+    // Outsider probing an already-reviewed or missing evidence gets 403, not 409/404.
+    await expect(
+      service.reviewEvidence(
+        first.attemptId,
+        'evidence-1',
+        EXPLORER_2,
+        ['user'],
+        'APPROVED',
+        null,
+      ),
+    ).rejects.toThrow(ForbiddenEvidenceVerificationError);
+
+    // Authorized author passing an already-reviewed evidence of another attempt gets 404, not 409.
+    await expect(
+      service.reviewEvidence(
+        second.attemptId,
+        'evidence-1',
+        AUTHOR_ID,
+        ['user'],
+        'APPROVED',
+        null,
+      ),
+    ).rejects.toThrow(EvidenceNotFoundError);
   });
 });
