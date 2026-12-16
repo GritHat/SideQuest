@@ -4,6 +4,8 @@ import { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { toOutboxRow } from '../../events/outbox-message.js';
 import type {
+  AttemptListQuery,
+  AttemptPage,
   AttemptRepository,
   AttemptSaveOptions,
 } from '../application/attempt.repository.js';
@@ -69,11 +71,40 @@ export class PrismaAttemptRepository implements AttemptRepository {
     return toDomain(row);
   }
 
-  async findOverdueInProgress(now: Date): Promise<Attempt[]> {
+  async findByExplorer(
+    explorerId: string,
+    query: AttemptListQuery,
+  ): Promise<AttemptPage> {
+    const where: Prisma.AttemptWhereInput = {
+      explorerId,
+      ...(query.status !== undefined ? { status: query.status } : {}),
+    };
+    const [rows, total] = await Promise.all([
+      this.prisma.attempt.findMany({
+        where,
+        include: {
+          objectivesProgress: {
+            orderBy: { objective: { order: 'asc' } },
+          },
+        },
+        orderBy: [{ acceptedAt: 'desc' }, { id: 'desc' }],
+        take: query.limit,
+        skip: query.offset,
+      }),
+      this.prisma.attempt.count({ where }),
+    ]);
+    return { items: rows.map(toDomain), total };
+  }
+
+  async findOverdueInProgress(
+    now: Date,
+    explorerId?: string,
+  ): Promise<Attempt[]> {
     const rows = await this.prisma.attempt.findMany({
       where: {
         status: 'IN_PROGRESS',
         deadline: { not: null, lte: now },
+        ...(explorerId !== undefined ? { explorerId } : {}),
       },
       include: {
         objectivesProgress: {

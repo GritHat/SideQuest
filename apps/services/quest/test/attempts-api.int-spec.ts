@@ -229,4 +229,73 @@ describe('Attempts API (/api/quests)', () => {
       .set(as(explorer))
       .expect(409);
   });
+
+  it('lists the signed-in explorer attempts on GET /attempts/me with status filter, pagination and A-06 expiry', async () => {
+    clock.set('2026-12-13T12:00:00.000Z');
+    await http().get('/api/quests/attempts/me').expect(401);
+
+    const explorer = ids.next();
+    const otherExplorer = ids.next();
+    const mission1 = await publishedMission();
+    const mission2 = await publishedMission();
+
+    const first = await http()
+      .post(`/api/quests/missions/${mission1}/accept`)
+      .set(as(explorer))
+      .expect(201);
+    await http()
+      .post(`/api/quests/missions/${mission1}/accept`)
+      .set(as(otherExplorer))
+      .expect(201);
+
+    clock.advanceBy(10 * 60_000);
+    const second = await http()
+      .post(`/api/quests/missions/${mission2}/accept`)
+      .set(as(explorer))
+      .expect(201);
+
+    // At T+30m: first (deadline 12:30) is overdue, second (deadline 12:40) still has 10m.
+    clock.advanceBy(20 * 60_000);
+
+    const all = await http()
+      .get('/api/quests/attempts/me')
+      .set(as(explorer))
+      .expect(200);
+    expect(all.body.total).toBe(2);
+    expect(
+      all.body.items.map((item: { attemptId: string; status: string }) => [
+        item.attemptId,
+        item.status,
+      ]),
+    ).toEqual([
+      [second.body.attemptId, 'IN_PROGRESS'],
+      [first.body.attemptId, 'EXPIRED'],
+    ]);
+    expect(all.body.items[0].remainingMs).toBe(10 * 60_000);
+    expect(all.body.items[1].remainingMs).toBe(0);
+
+    const activeOnly = await http()
+      .get('/api/quests/attempts/me')
+      .set(as(explorer))
+      .query({ status: 'IN_PROGRESS' })
+      .expect(200);
+    expect(activeOnly.body.total).toBe(1);
+    expect(activeOnly.body.items[0].attemptId).toBe(second.body.attemptId);
+
+    const paged = await http()
+      .get('/api/quests/attempts/me')
+      .set(as(explorer))
+      .query({ limit: 1, offset: 1 })
+      .expect(200);
+    expect(paged.body.total).toBe(2);
+    expect(paged.body.items).toHaveLength(1);
+    expect(paged.body.items[0].attemptId).toBe(first.body.attemptId);
+
+    const invalid = await http()
+      .get('/api/quests/attempts/me')
+      .set(as(explorer))
+      .query({ limit: '51', status: 'INVALID', extra: '1' })
+      .expect(400);
+    expect(invalid.type).toBe('application/problem+json');
+  });
 });

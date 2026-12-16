@@ -1,10 +1,22 @@
 import type { OutboxMessage } from '../../events/outbox-message.js';
 import type { Mission } from '../../missions/domain/mission.js';
 import type { Attempt } from '../domain/attempt.js';
+import type { AttemptStatus } from '../domain/attempt.types.js';
 
 export const ATTEMPT_REPOSITORY = Symbol('ATTEMPT_REPOSITORY');
 export const ACCEPT_IDEMPOTENCY_STORE = Symbol('ACCEPT_IDEMPOTENCY_STORE');
 export const ATTEMPT_MISSION_READER = Symbol('ATTEMPT_MISSION_READER');
+
+export interface AttemptListQuery {
+  readonly status?: AttemptStatus;
+  readonly limit: number;
+  readonly offset: number;
+}
+
+export interface AttemptPage {
+  readonly items: readonly Attempt[];
+  readonly total: number;
+}
 
 export interface AttemptRepository {
   findById(id: string): Promise<Attempt | null>;
@@ -12,7 +24,11 @@ export interface AttemptRepository {
     missionId: string,
     explorerId: string,
   ): Promise<Attempt | null>;
-  findOverdueInProgress(now: Date): Promise<Attempt[]>;
+  findByExplorer(
+    explorerId: string,
+    query: AttemptListQuery,
+  ): Promise<AttemptPage>;
+  findOverdueInProgress(now: Date, explorerId?: string): Promise<Attempt[]>;
   /**
    * Saves the attempt and, in the same transaction (manifesto §3, RNF-07):
    * - writes `events` to the outbox;
