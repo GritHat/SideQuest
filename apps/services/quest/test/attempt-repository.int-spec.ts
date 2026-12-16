@@ -8,6 +8,7 @@ import {
   createAttempt,
 } from '../src/attempts/domain/attempt.lifecycle.js';
 import { PrismaAcceptIdempotencyStore } from '../src/attempts/infrastructure/prisma-accept-idempotency.store.js';
+import { PrismaReviewIdempotencyStore } from '../src/attempts/infrastructure/prisma-review-idempotency.store.js';
 import { PrismaAttemptRepository } from '../src/attempts/infrastructure/prisma-attempt.repository.js';
 import { UuidV7Generator } from '../src/common/id-generator.js';
 import { MissionsService } from '../src/missions/application/missions.service.js';
@@ -129,7 +130,11 @@ describe('PrismaAttemptRepository & PrismaAcceptIdempotencyStore persistence', (
     );
     await attempts.save(abandoned);
 
-    await expect(attempts.findById(attempt.id)).resolves.toEqual(abandoned);
+    // ADR-06: each save bumps the optimistic-concurrency version.
+    await expect(attempts.findById(attempt.id)).resolves.toEqual({
+      ...abandoned,
+      version: 1,
+    });
     const reloadedMission = await missions.findById(mission.id);
     expect(reloadedMission?.attemptsCount).toBe(1);
   });
@@ -155,7 +160,10 @@ describe('PrismaAttemptRepository & PrismaAcceptIdempotencyStore persistence', (
     };
     await attempts.save(updated);
 
-    await expect(attempts.findById(attempt.id)).resolves.toEqual(updated);
+    await expect(attempts.findById(attempt.id)).resolves.toEqual({
+      ...updated,
+      version: 1,
+    });
   });
 
   it('findOverdueInProgress respects t = deadline (RD-06, A-03) and excludes final or open-ended attempts', async () => {
@@ -210,6 +218,7 @@ describe('PrismaAttemptRepository & PrismaAcceptIdempotencyStore persistence', (
       attempts,
       missions,
       idempotency,
+      new PrismaReviewIdempotencyStore(prisma),
       fixedClock,
       ids,
     );
@@ -279,6 +288,7 @@ describe('PrismaAttemptRepository & PrismaAcceptIdempotencyStore persistence', (
       attempts,
       missions,
       idempotency,
+      new PrismaReviewIdempotencyStore(prisma),
       { now: () => now },
       ids,
     );
@@ -313,6 +323,7 @@ describe('PrismaAttemptRepository & PrismaAcceptIdempotencyStore persistence', (
       attempts,
       missions,
       idempotency,
+      new PrismaReviewIdempotencyStore(prisma),
       fixedClock,
       ids,
     );

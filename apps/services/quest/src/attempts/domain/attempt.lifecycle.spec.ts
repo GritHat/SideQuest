@@ -14,6 +14,9 @@ import {
   MissionUnavailableError,
   ObjectiveNotFoundError,
   ObjectiveRequiresEvidenceError,
+  EvidenceNotFoundError,
+  ForbiddenEvidenceVerificationError,
+  InvalidEvidenceFeedbackError,
 } from './attempt.errors.js';
 import type { Attempt } from './attempt.js';
 import {
@@ -24,7 +27,10 @@ import {
   createAttempt,
   isAttemptExpiredAt,
   reconcileAttemptExpiration,
+  verifyEvidence,
 } from './attempt.lifecycle.js';
+import type { EvidenceSubmission } from './attempt.types.js';
+import { MAX_EVIDENCE_FEEDBACK_LENGTH } from '@sidequest/contracts';
 
 const AUTHOR_ID = 'author-1';
 const EXPLORER_ID = 'explorer-1';
@@ -309,9 +315,11 @@ describe('Attempt domain lifecycle (R04)', () => {
       expect(() =>
         completeObjective(
           attempt,
+          mission,
           mission.objectives[0],
           EXPLORER_ID,
           clock.now(),
+          'xp-1',
         ),
       ).toThrow(AttemptExpiredError);
 
@@ -322,17 +330,21 @@ describe('Attempt domain lifecycle (R04)', () => {
       expect(() =>
         completeObjective(
           active,
+          mission,
           mission.objectives[1],
           EXPLORER_ID,
           clock.now(),
+          'xp-1',
         ),
       ).toThrow(ObjectiveRequiresEvidenceError);
       expect(() =>
         completeObjective(
           active,
+          mission,
           { ...mission.objectives[0], id: 'missing' },
           EXPLORER_ID,
           clock.now(),
+          'xp-1',
         ),
       ).toThrow(ObjectiveNotFoundError);
     });
@@ -351,19 +363,25 @@ describe('Attempt domain lifecycle (R04)', () => {
       clock.advanceBy(5_000);
       const completed = completeObjective(
         attempt,
+        mission,
         mission.objectives[0],
         EXPLORER_ID,
         clock.now(),
+        'xp-1',
       );
+      expect(completed.attempt.status).toBe('IN_PROGRESS');
+      expect(completed.xpAward).toBeNull();
       clock.advanceBy(1_000);
       expect(
         completeObjective(
-          completed,
+          completed.attempt,
+          mission,
           mission.objectives[0],
           EXPLORER_ID,
           clock.now(),
-        ),
-      ).toBe(completed);
+          'xp-1',
+        ).attempt,
+      ).toBe(completed.attempt);
     });
   });
 
@@ -445,5 +463,554 @@ describe('Attempt domain lifecycle (R04)', () => {
         ForbiddenAttemptActionError,
       );
     });
+  });
+
+  describe('evidence verification (UC-05.3, RD-04, RD-07, A-08)', () => {
+    it('approves the final submitted objective and awards XP once', () => {
+      const clock = new FakeClock(BASE_TIME);
+      const mission = makePublishedMission();
+      const attempt: Attempt = {
+        ...createAttempt(
+          { id: 'attempt-review', mission, explorerId: EXPLORER_ID },
+          clock.now(),
+        ),
+        status: 'IN_REVIEW',
+        objectivesProgress: mission.objectives.map((objective, index) => ({
+          objectiveId: objective.id,
+          status: index === 0 ? 'COMPLETED' : 'SUBMITTED',
+          completedAt: index === 0 ? clock.now() : null,
+        })),
+      };
+      const evidence: EvidenceSubmission = {
+        id: 'evidence-1',
+        attemptId: attempt.id,
+        objectiveId: mission.objectives[1]!.id,
+        submittedAt: clock.now(),
+      };
+
+      const result = verifyEvidence(
+        attempt,
+        mission,
+        evidence,
+        AUTHOR_ID,
+        ['user'],
+        'APPROVED',
+        null,
+        'review-1',
+        'xp-1',
+        clock.now(),
+      );
+
+      expect(result.attempt.status).toBe('SUCCEEDED');
+      expect(result.attempt.finishedAt).toEqual(clock.now());
+      expect(result.review.decision).toBe('APPROVED');
+      expect(result.xpAward).toMatchObject({
+        attemptId: attempt.id,
+        missionId: mission.id,
+        explorerId: EXPLORER_ID,
+        xp: mission.xp,
+      });
+    });
+
+    it('rejects with required feedback and returns the objective to PENDING', () => {
+      const clock = new FakeClock(BASE_TIME);
+      const mission = makePublishedMission();
+      const attempt: Attempt = {
+        ...createAttempt(
+          { id: 'attempt-review', mission, explorerId: EXPLORER_ID },
+          clock.now(),
+        ),
+        status: 'IN_REVIEW',
+        objectivesProgress: mission.objectives.map((objective) => ({
+          objectiveId: objective.id,
+          status:
+            objective.kind === 'EVIDENCE_REQUIRED' ? 'SUBMITTED' : 'COMPLETED',
+          completedAt:
+            objective.kind === 'EVIDENCE_REQUIRED' ? null : clock.now(),
+        })),
+      };
+      const evidence: EvidenceSubmission = {
+        id: 'evidence-1',
+        attemptId: attempt.id,
+        objectiveId: mission.objectives[1]!.id,
+        submittedAt: clock.now(),
+      };
+
+      expect(() =>
+        verifyEvidence(
+          attempt,
+          mission,
+          evidence,
+          AUTHOR_ID,
+          ['user'],
+          'REJECTED',
+          null,
+          'review-1',
+          'xp-1',
+          clock.now(),
+        ),
+      ).toThrow(InvalidEvidenceFeedbackError);
+
+      const result = verifyEvidence(
+        attempt,
+        mission,
+        evidence,
+        AUTHOR_ID,
+        ['user'],
+        'REJECTED',
+        'The photo is not legible',
+        'review-1',
+        'xp-1',
+        clock.now(),
+      );
+      expect(result.attempt.status).toBe('IN_PROGRESS');
+      expect(result.attempt.objectivesProgress[1]?.status).toBe('PENDING');
+      expect(result.xpAward).toBeNull();
+    });
+
+    it('rejecting after the deadline makes the attempt EXPIRED', () => {
+      const clock = new FakeClock(BASE_TIME);
+      const mission = makePublishedMission({ durationMinutes: 10 });
+      const attempt: Attempt = {
+        ...createAttempt(
+          { id: 'attempt-review', mission, explorerId: EXPLORER_ID },
+          clock.now(),
+        ),
+        status: 'IN_REVIEW',
+        objectivesProgress: mission.objectives.map((objective) => ({
+          objectiveId: objective.id,
+          status:
+            objective.kind === 'EVIDENCE_REQUIRED' ? 'SUBMITTED' : 'COMPLETED',
+          completedAt:
+            objective.kind === 'EVIDENCE_REQUIRED' ? null : clock.now(),
+        })),
+      };
+      const evidence: EvidenceSubmission = {
+        id: 'evidence-1',
+        attemptId: attempt.id,
+        objectiveId: mission.objectives[1]!.id,
+        submittedAt: clock.now(),
+      };
+
+      clock.advanceBy(10 * 60_000);
+      const result = verifyEvidence(
+        attempt,
+        mission,
+        evidence,
+        AUTHOR_ID,
+        ['user'],
+        'REJECTED',
+        'The photo is not legible',
+        'review-1',
+        'xp-1',
+        clock.now(),
+      );
+
+      expect(result.attempt.status).toBe('EXPIRED');
+      expect(result.xpAward).toBeNull();
+    });
+
+    it('allows only the mission author or an admin', () => {
+      const clock = new FakeClock(BASE_TIME);
+      const mission = makePublishedMission();
+      const attempt: Attempt = {
+        ...createAttempt(
+          { id: 'attempt-review', mission, explorerId: EXPLORER_ID },
+          clock.now(),
+        ),
+        status: 'IN_REVIEW',
+        objectivesProgress: mission.objectives.map((objective) => ({
+          objectiveId: objective.id,
+          status: 'SUBMITTED',
+          completedAt: null,
+        })),
+      };
+      const evidence: EvidenceSubmission = {
+        id: 'evidence-1',
+        attemptId: attempt.id,
+        objectiveId: mission.objectives[1]!.id,
+        submittedAt: clock.now(),
+      };
+
+      expect(() =>
+        verifyEvidence(
+          attempt,
+          mission,
+          evidence,
+          OTHER_USER_ID,
+          ['user'],
+          'APPROVED',
+          null,
+          'review-1',
+          'xp-1',
+          clock.now(),
+        ),
+      ).toThrow(ForbiddenEvidenceVerificationError);
+
+      expect(() =>
+        verifyEvidence(
+          attempt,
+          mission,
+          evidence,
+          'admin-1',
+          ['admin'],
+          'APPROVED',
+          null,
+          'review-1',
+          'xp-1',
+          clock.now(),
+        ),
+      ).not.toThrow();
+    });
+  });
+});
+
+describe('Evidence verification boundaries (UC-05.3, RD-07, RD-08, RD-09, A-03, A-04)', () => {
+  function inReviewAttempt(
+    mission: Mission,
+    clock: FakeClock,
+    statuses: ('PENDING' | 'SUBMITTED' | 'COMPLETED')[],
+  ): Attempt {
+    return {
+      ...createAttempt(
+        { id: 'attempt-review', mission, explorerId: EXPLORER_ID },
+        clock.now(),
+      ),
+      status: 'IN_REVIEW',
+      objectivesProgress: mission.objectives.map((objective, index) => ({
+        objectiveId: objective.id,
+        status: statuses[index] ?? 'PENDING',
+        completedAt: statuses[index] === 'COMPLETED' ? clock.now() : null,
+      })),
+    };
+  }
+
+  function evidenceFor(attempt: Attempt, objectiveId: string): EvidenceSubmission {
+    return {
+      id: 'evidence-1',
+      attemptId: attempt.id,
+      objectiveId,
+      submittedAt: attempt.acceptedAt,
+    };
+  }
+
+  it('accepts feedback of exactly 500 characters and rejects 501 (RD-07)', () => {
+    const clock = new FakeClock(BASE_TIME);
+    const mission = makePublishedMission();
+    const attempt = inReviewAttempt(mission, clock, ['COMPLETED', 'SUBMITTED']);
+    const evidence = evidenceFor(attempt, 'obj-2');
+
+    const atLimit = 'x'.repeat(MAX_EVIDENCE_FEEDBACK_LENGTH);
+    expect(() =>
+      verifyEvidence(
+        attempt,
+        mission,
+        evidence,
+        AUTHOR_ID,
+        ['user'],
+        'REJECTED',
+        atLimit,
+        'review-1',
+        'xp-1',
+        clock.now(),
+      ),
+    ).not.toThrow();
+
+    expect(() =>
+      verifyEvidence(
+        attempt,
+        mission,
+        evidence,
+        AUTHOR_ID,
+        ['user'],
+        'APPROVED',
+        'x'.repeat(MAX_EVIDENCE_FEEDBACK_LENGTH + 1),
+        'review-1',
+        'xp-1',
+        clock.now(),
+      ),
+    ).toThrow(InvalidEvidenceFeedbackError);
+  });
+
+  it('rejects empty or whitespace-only feedback on REJECTED, ignores it on APPROVED', () => {
+    const clock = new FakeClock(BASE_TIME);
+    const mission = makePublishedMission();
+    const attempt = inReviewAttempt(mission, clock, ['COMPLETED', 'SUBMITTED']);
+    const evidence = evidenceFor(attempt, 'obj-2');
+
+    for (const feedback of ['', '   ']) {
+      expect(() =>
+        verifyEvidence(
+          attempt,
+          mission,
+          evidence,
+          AUTHOR_ID,
+          ['user'],
+          'REJECTED',
+          feedback,
+          'review-1',
+          'xp-1',
+          clock.now(),
+        ),
+      ).toThrow(InvalidEvidenceFeedbackError);
+    }
+
+    const approved = verifyEvidence(
+      attempt,
+      mission,
+      evidence,
+      AUTHOR_ID,
+      ['user'],
+      'APPROVED',
+      '   ',
+      'review-1',
+      'xp-1',
+      clock.now(),
+    );
+    expect(approved.review.feedback).toBeNull();
+    expect(approved.attempt.status).toBe('SUCCEEDED');
+  });
+
+  it('approving after the deadline still succeeds the attempt (IN_REVIEW waits for verification, A-03)', () => {
+    const clock = new FakeClock(BASE_TIME);
+    const mission = makePublishedMission({ durationMinutes: 10 });
+    const attempt = inReviewAttempt(mission, clock, ['COMPLETED', 'SUBMITTED']);
+    const evidence = evidenceFor(attempt, 'obj-2');
+
+    clock.advanceBy(10 * 60_000 + 1);
+    const result = verifyEvidence(
+      attempt,
+      mission,
+      evidence,
+      AUTHOR_ID,
+      ['user'],
+      'APPROVED',
+      null,
+      'review-1',
+      'xp-1',
+      clock.now(),
+    );
+    expect(result.attempt.status).toBe('SUCCEEDED');
+    expect(result.xpAward).not.toBeNull();
+  });
+
+  it('treats t = deadline as expired on REJECTED, one millisecond before as still in time (A-03)', () => {
+    const mission = makePublishedMission({ durationMinutes: 10 });
+
+    const justInTime = new FakeClock(BASE_TIME);
+    const activeAttempt = inReviewAttempt(
+      mission,
+      justInTime,
+      ['COMPLETED', 'SUBMITTED'],
+    );
+    const inTime = verifyEvidence(
+      activeAttempt,
+      mission,
+      evidenceFor(activeAttempt, 'obj-2'),
+      AUTHOR_ID,
+      ['user'],
+      'REJECTED',
+      'Out of focus',
+      'review-1',
+      'xp-1',
+      new Date(justInTime.now().getTime() + 10 * 60_000 - 1),
+    );
+    expect(inTime.attempt.status).toBe('IN_PROGRESS');
+
+    const atDeadline = new FakeClock(BASE_TIME);
+    const expiringAttempt = inReviewAttempt(
+      mission,
+      atDeadline,
+      ['COMPLETED', 'SUBMITTED'],
+    );
+    const expired = verifyEvidence(
+      expiringAttempt,
+      mission,
+      evidenceFor(expiringAttempt, 'obj-2'),
+      AUTHOR_ID,
+      ['user'],
+      'REJECTED',
+      'Out of focus',
+      'review-2',
+      'xp-2',
+      new Date(atDeadline.now().getTime() + 10 * 60_000),
+    );
+    expect(expired.attempt.status).toBe('EXPIRED');
+    expect(expired.attempt.finishedAt).toEqual(
+      expiringAttempt.deadline,
+    );
+  });
+
+  it('rejects evidence on an ORDINARY mission without deadline and stays IN_PROGRESS', () => {
+    const clock = new FakeClock(BASE_TIME);
+    const mission = makePublishedMission({
+      mode: 'ORDINARY',
+      durationMinutes: null,
+    });
+    const attempt = inReviewAttempt(mission, clock, ['COMPLETED', 'SUBMITTED']);
+
+    const result = verifyEvidence(
+      attempt,
+      mission,
+      evidenceFor(attempt, 'obj-2'),
+      AUTHOR_ID,
+      ['user'],
+      'REJECTED',
+      'Out of focus',
+      'review-1',
+      'xp-1',
+      clock.now(),
+    );
+    expect(result.attempt.status).toBe('IN_PROGRESS');
+    expect(result.attempt.deadline).toBeNull();
+  });
+
+  it('allows verification on a WITHDRAWN mission (RD-08) and blocks INVALIDATED (RD-09)', () => {
+    const clock = new FakeClock(BASE_TIME);
+    const published = makePublishedMission();
+    // The attempt starts while the mission is published; the state changes later.
+    const attempt = inReviewAttempt(published, clock, ['COMPLETED', 'SUBMITTED']);
+    const withdrawn = withdrawMission(published, AUTHOR_ID, clock.now());
+    const approved = verifyEvidence(
+      attempt,
+      withdrawn,
+      evidenceFor(attempt, 'obj-2'),
+      AUTHOR_ID,
+      ['user'],
+      'APPROVED',
+      null,
+      'review-1',
+      'xp-1',
+      clock.now(),
+    );
+    expect(approved.attempt.status).toBe('SUCCEEDED');
+
+    const invalidated = invalidateMission(
+      makePublishedMission(),
+      ['admin'],
+      'Duplicate of another mission',
+      clock.now(),
+    );
+    const invalidatedAttempt = inReviewAttempt(
+      published,
+      clock,
+      ['COMPLETED', 'SUBMITTED'],
+    );
+    expect(() =>
+      verifyEvidence(
+        invalidatedAttempt,
+        invalidated,
+        evidenceFor(invalidatedAttempt, 'obj-2'),
+        AUTHOR_ID,
+        ['user'],
+        'APPROVED',
+        null,
+        'review-2',
+        'xp-2',
+        clock.now(),
+      ),
+    ).toThrow(MissionUnavailableError);
+  });
+
+  it('rejects evidence of another attempt, non-IN_REVIEW attempts and non-SUBMITTED progress', () => {
+    const clock = new FakeClock(BASE_TIME);
+    const mission = makePublishedMission();
+
+    const attempt = inReviewAttempt(mission, clock, ['COMPLETED', 'SUBMITTED']);
+    expect(() =>
+      verifyEvidence(
+        attempt,
+        mission,
+        { ...evidenceFor(attempt, 'obj-2'), attemptId: 'other-attempt' },
+        AUTHOR_ID,
+        ['user'],
+        'APPROVED',
+        null,
+        'review-1',
+        'xp-1',
+        clock.now(),
+      ),
+    ).toThrow(EvidenceNotFoundError);
+
+    const inProgress = createAttempt(
+      { id: 'attempt-review', mission, explorerId: EXPLORER_ID },
+      clock.now(),
+    );
+    expect(() =>
+      verifyEvidence(
+        inProgress,
+        mission,
+        evidenceFor(inProgress, 'obj-1'),
+        AUTHOR_ID,
+        ['user'],
+        'APPROVED',
+        null,
+        'review-1',
+        'xp-1',
+        clock.now(),
+      ),
+    ).toThrow(InvalidAttemptTransitionError);
+
+    const pendingProgress = inReviewAttempt(mission, clock, [
+      'COMPLETED',
+      'PENDING',
+    ]);
+    expect(() =>
+      verifyEvidence(
+        pendingProgress,
+        mission,
+        evidenceFor(pendingProgress, 'obj-2'),
+        AUTHOR_ID,
+        ['user'],
+        'APPROVED',
+        null,
+        'review-1',
+        'xp-1',
+        clock.now(),
+      ),
+    ).toThrow(InvalidAttemptTransitionError);
+  });
+
+  it('approving a non-final objective keeps the attempt IN_REVIEW with no XP', () => {
+    const clock = new FakeClock(BASE_TIME);
+    const mission = makePublishedMission();
+    const attempt = inReviewAttempt(mission, clock, ['SUBMITTED', 'SUBMITTED']);
+
+    const result = verifyEvidence(
+      attempt,
+      mission,
+      evidenceFor(attempt, 'obj-1'),
+      AUTHOR_ID,
+      ['user'],
+      'APPROVED',
+      null,
+      'review-1',
+      'xp-1',
+      clock.now(),
+    );
+    expect(result.attempt.status).toBe('IN_REVIEW');
+    expect(result.attempt.objectivesProgress[0]?.status).toBe('COMPLETED');
+    expect(result.xpAward).toBeNull();
+  });
+
+  it('blocks self-verification even for an admin (A-04, RD-07)', () => {
+    const clock = new FakeClock(BASE_TIME);
+    const mission = makePublishedMission();
+    const attempt = inReviewAttempt(mission, clock, ['COMPLETED', 'SUBMITTED']);
+
+    expect(() =>
+      verifyEvidence(
+        attempt,
+        mission,
+        evidenceFor(attempt, 'obj-2'),
+        EXPLORER_ID,
+        ['admin'],
+        'APPROVED',
+        null,
+        'review-1',
+        'xp-1',
+        clock.now(),
+      ),
+    ).toThrow(ForbiddenEvidenceVerificationError);
   });
 });

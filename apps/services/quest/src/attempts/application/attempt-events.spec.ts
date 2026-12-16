@@ -1,6 +1,7 @@
 import {
   questAttemptAcceptedV1,
   questAttemptFinishedV1,
+  questEvidenceReviewedV1,
 } from '@sidequest/contracts';
 
 import {
@@ -12,7 +13,11 @@ import {
   createAttempt,
   reconcileAttemptExpiration,
 } from '../domain/attempt.lifecycle.js';
-import { attemptAccepted, attemptFinished } from './attempt-events.js';
+import {
+  attemptAccepted,
+  attemptFinished,
+  evidenceReviewed,
+} from './attempt-events.js';
 
 const AUTHOR = '0193a7c0-0000-7000-8000-000000000001';
 const EXPLORER = '0193a7c0-0000-7000-8000-000000000002';
@@ -107,5 +112,33 @@ describe('attempt events', () => {
 
   it('refuses an attempt that is not finished', () => {
     expect(() => attemptFinished(attempt, mission)).toThrow(/is not finished/);
+  });
+
+  it('builds evidence-reviewed events with the v1 payload', () => {
+    const reviewedAt = new Date('2026-12-07T10:05:00.000Z');
+    const review = {
+      id: '0193a7c0-0000-7000-8000-000000000006',
+      evidenceId: '0193a7c0-0000-7000-8000-000000000007',
+      attemptId: attempt.id,
+      objectiveId: '0193a7c0-0000-7000-8000-000000000004',
+      reviewerId: AUTHOR,
+      decision: 'REJECTED' as const,
+      feedback: 'The photo is not legible',
+      reviewedAt,
+    };
+
+    const event = evidenceReviewed(attempt, mission, review);
+    expect(questEvidenceReviewedV1.payload.parse(event.payload)).toEqual({
+      evidenceId: review.evidenceId,
+      attemptId: attempt.id,
+      missionId: mission.id,
+      missionTitle: 'Hidden Courtyard',
+      objectiveId: review.objectiveId,
+      explorerId: EXPLORER,
+      reviewerId: AUTHOR,
+      decision: 'REJECTED',
+      feedback: 'The photo is not legible',
+      reviewedAt: reviewedAt.toISOString(),
+    });
   });
 });

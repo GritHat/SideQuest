@@ -8,6 +8,7 @@ import { inject } from 'vitest';
 import { AttemptsService } from '../src/attempts/application/attempts.service.js';
 import { createAttempt } from '../src/attempts/domain/attempt.lifecycle.js';
 import { PrismaAcceptIdempotencyStore } from '../src/attempts/infrastructure/prisma-accept-idempotency.store.js';
+import { PrismaReviewIdempotencyStore } from '../src/attempts/infrastructure/prisma-review-idempotency.store.js';
 import { PrismaAttemptRepository } from '../src/attempts/infrastructure/prisma-attempt.repository.js';
 import { UuidV7Generator } from '../src/common/id-generator.js';
 import { outboxMessage } from '../src/events/outbox-message.js';
@@ -35,6 +36,7 @@ describe('attempt events through the outbox', () => {
     attempts,
     missions,
     idempotency,
+    new PrismaReviewIdempotencyStore(prisma),
     { now: () => now },
     ids,
   );
