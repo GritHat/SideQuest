@@ -12,12 +12,15 @@ import {
   ForbiddenAttemptActionError,
   InvalidAttemptTransitionError,
   MissionUnavailableError,
+  ObjectiveNotFoundError,
+  ObjectiveRequiresEvidenceError,
 } from './attempt.errors.js';
 import type { Attempt } from './attempt.js';
 import {
   abandonAttempt,
   assertCanReadAttempt,
   computeRemainingMs,
+  completeObjective,
   createAttempt,
   isAttemptExpiredAt,
   reconcileAttemptExpiration,
@@ -287,6 +290,80 @@ describe('Attempt domain lifecycle (R04)', () => {
         false,
       );
       expect(computeRemainingMs(attempt, clock.now())).toBeNull();
+    });
+  });
+
+  describe('objective completion (UC-05.1)', () => {
+    it('rejects completion at the deadline and for evidence objectives', () => {
+      const clock = new FakeClock(BASE_TIME);
+      const mission = makePublishedMission({
+        mode: 'SECRET_TIMED',
+        durationMinutes: 10,
+      });
+      const attempt = createAttempt(
+        { id: 'attempt-1', mission, explorerId: EXPLORER_ID },
+        clock.now(),
+      );
+
+      clock.advanceBy(10 * 60_000);
+      expect(() =>
+        completeObjective(
+          attempt,
+          mission.objectives[0],
+          EXPLORER_ID,
+          clock.now(),
+        ),
+      ).toThrow(AttemptExpiredError);
+
+      const active = createAttempt(
+        { id: 'attempt-2', mission, explorerId: EXPLORER_ID },
+        clock.now(),
+      );
+      expect(() =>
+        completeObjective(
+          active,
+          mission.objectives[1],
+          EXPLORER_ID,
+          clock.now(),
+        ),
+      ).toThrow(ObjectiveRequiresEvidenceError);
+      expect(() =>
+        completeObjective(
+          active,
+          { ...mission.objectives[0], id: 'missing' },
+          EXPLORER_ID,
+          clock.now(),
+        ),
+      ).toThrow(ObjectiveNotFoundError);
+    });
+
+    it('completes only once and preserves the original completedAt', () => {
+      const clock = new FakeClock(BASE_TIME);
+      const mission = makePublishedMission({
+        mode: 'SECRET_TIMED',
+        durationMinutes: 30,
+      });
+      const attempt = createAttempt(
+        { id: 'attempt-1', mission, explorerId: EXPLORER_ID },
+        clock.now(),
+      );
+
+      clock.advanceBy(5_000);
+      const completed = completeObjective(
+        attempt,
+        mission.objectives[0],
+        EXPLORER_ID,
+        clock.now(),
+      );
+      clock.advanceBy(1_000);
+      expect(
+        completeObjective(
+          completed,
+          mission.objectives[0],
+          EXPLORER_ID,
+          clock.now(),
+        ),
+      ).toBe(completed);
     });
   });
 

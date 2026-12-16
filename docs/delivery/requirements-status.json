@@ -37,18 +37,18 @@
       "area": "Nucleo comune",
       "service": "quest",
       "title": "Accettazione e missioni segrete a tempo (UC-04.1)",
-      "status": "in_progress",
-      "done": "Dominio puro, ciclo di vita e scadenza RD-06/A-03, AttemptsService, persistenza Prisma (attempts, attempt_objective_progress, accept_idempotency_keys), eventi outbox (accepted/finished), AttemptsController HTTP (accept con Idempotency-Key, GET /attempts/:id, abandon) e test integrazione API",
-      "remaining": "Endpoint GET /attempts/me, job periodico scadenze A-06"
+      "status": "done",
+      "done": "Dominio puro, ciclo di vita e scadenza RD-06/A-03, AttemptsService, persistenza Prisma (attempts, attempt_objective_progress, accept_idempotency_keys), eventi outbox (accepted/finished), job periodico scadenze A-06 (AttemptExpirationScheduler), AttemptsController HTTP (accept con Idempotency-Key, GET /attempts/me, GET /attempts/:id, abandon) e test integrazione API",
+      "remaining": "—"
     },
     {
       "id": "R05",
       "area": "Nucleo comune",
       "service": "quest",
       "title": "Progressi, prove fotografiche e verifica",
-      "status": "todo",
-      "done": "Stati progresso obiettivi nel modello Attempt",
-      "remaining": "Dominio e service completamento obiettivi, validazione prove (≤ 5 MB + magic bytes), EvidenceStoragePort su bytea, verifica con motivazione RD-07, API HTTP e test"
+      "status": "in_progress",
+      "done": "Stati progresso obiettivi nel modello Attempt; AttemptsService completa idempotentemente gli obiettivi SELF_REPORTED con controlli proprietario e scadenza; API autenticata per consultare i progressi e completare un obiettivo; test unit e OpenAPI aggiornato",
+      "remaining": "Allegare prove testuali o fotografiche, validazione (≤ 5 MB + magic bytes), EvidenceStoragePort su bytea, verifica dell'autore con motivazione RD-07, determinazione dell'esito finale e assegnazione XP una sola volta, test HTTP e integrazione"
     },
     {
       "id": "R06",

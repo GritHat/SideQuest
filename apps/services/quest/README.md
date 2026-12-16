@@ -49,8 +49,10 @@ The API listens on `http://localhost:3001/api/quests`. In development, Swagger U
 | `POST /missions/:id/withdraw` | Author | Withdraw: no new attempts, attempts in progress go on (UC-02.4, RD-08) |
 | `POST /missions/:id/invalidate` | Admin | Invalidate with a reason (UC-01.8, RD-09) |
 | `POST /missions/:id/accept` | User | Accept a published mission: reveals objectives and exact location, starts the timer; optional `Idempotency-Key` (UC-04.1, RNF-07) |
+| `GET /attempts/me` | Explorer | Paginated list of the caller's own attempts (newest first, optional `status` filter); reconciles overdue attempts on read (UC-04.2, UC-06.1, A-06) |
 | `GET /attempts/:id` | Explorer | The attempt with the server-side countdown, `serverNow` and `remainingMs` (UC-04.2, RNF-06) |
 | `POST /attempts/:id/abandon` | Explorer | Abandon for good, no XP (UC-05.4, A-05) |
+| `POST /attempts/:id/objectives/:objectiveId/complete` | Explorer | Idempotently complete a self-reported objective (UC-05.1) |
 
 Who may do what is decided by the mission domain, not by the controller. Errors are problem+json:
 400 malformed id or body, 401 no valid token, 403 not allowed, 404 no such mission (also a

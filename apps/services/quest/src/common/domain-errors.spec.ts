@@ -7,6 +7,8 @@ import {
   ForbiddenAttemptActionError,
   InvalidAttemptTransitionError,
   MissionUnavailableError,
+  ObjectiveNotFoundError,
+  ObjectiveRequiresEvidenceError,
 } from '../attempts/domain/attempt.errors.js';
 import {
   ForbiddenMissionActionError,
@@ -41,6 +43,8 @@ describe('toHttpException', () => {
       HttpStatus.CONFLICT,
     ],
     [new AttemptExpiredError('a-1'), HttpStatus.GONE],
+    [new ObjectiveNotFoundError('o-1'), HttpStatus.NOT_FOUND],
+    [new ObjectiveRequiresEvidenceError('o-1'), HttpStatus.CONFLICT],
   ])('maps %s to %i', (error, status) => {
     expect(toHttpException(error)?.getStatus()).toBe(status);
   });

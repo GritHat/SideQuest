@@ -4,20 +4,25 @@ import { ID_GENERATOR, type IdGenerator } from '../../common/id-generator.js';
 import type { Mission } from '../../missions/domain/mission.js';
 import {
   AttemptAlreadyExistsError,
+  AttemptExpiredError,
   AttemptNotFoundError,
   ForbiddenAttemptActionError,
   MissionUnavailableError,
+  ObjectiveNotFoundError,
 } from '../domain/attempt.errors.js';
 import type { Attempt } from '../domain/attempt.js';
 import {
   abandonAttempt,
   assertCanReadAttempt,
+  completeObjective as completeObjectiveProgress,
   createAttempt,
   reconcileAttemptExpiration,
 } from '../domain/attempt.lifecycle.js';
 import {
   idempotencyKeySchema,
   toMissionParticipantView,
+  type ListMyAttemptsQueryDto,
+  type MissionParticipantPage,
   type MissionParticipantView,
 } from '../schemas/attempt.schemas.js';
 import { attemptAccepted, attemptFinished } from './attempt-events.js';
@@ -87,6 +92,43 @@ export class AttemptsService {
   }
 
   /**
+   * R04 / UC-04.2 / UC-06.1 + A-06: lists the caller's own attempts newest first,
+   * reconciling any overdue IN_PROGRESS attempts before applying status filters and
+   * pagination so `status`, `remainingMs` and `total` are always server-authoritative.
+   */
+  async listForExplorer(
+    explorerId: string,
+    query: ListMyAttemptsQueryDto,
+  ): Promise<MissionParticipantPage> {
+    const now = this.clock.now();
+    const missions = new Map<string, Mission>();
+    const loadMission = async (missionId: string): Promise<Mission> => {
+      let mission = missions.get(missionId);
+      if (mission === undefined) {
+        mission = await this.requireMission(missionId);
+        missions.set(missionId, mission);
+      }
+      return mission;
+    };
+
+    const overdue = await this.attempts.findOverdueInProgress(now, explorerId);
+    for (const attempt of overdue) {
+      const mission = await loadMission(attempt.missionId);
+      await this.reconcileAndSave(attempt, mission, now);
+    }
+
+    const page = await this.attempts.findByExplorer(explorerId, query);
+    const items = await Promise.all(
+      page.items.map(async (attempt) => {
+        const mission = await loadMission(attempt.missionId);
+        return toMissionParticipantView(attempt, mission, now);
+      }),
+    );
+
+    return { items, total: page.total };
+  }
+
+  /**
    * UC-04.2 + A-06 + RNF-06: reads the explorer's attempt, reconciling and persisting
    * expiration on read so `status`, `serverNow` and `remainingMs` are always authoritative.
    */
@@ -101,6 +143,39 @@ export class AttemptsService {
     const mission = await this.requireMission(attempt.missionId);
     const reconciled = await this.reconcileAndSave(attempt, mission, now);
     return toMissionParticipantView(reconciled, mission, now);
+  }
+
+  /** UC-05.1: completes a self-reported objective and returns current progress. */
+  async completeObjective(
+    attemptId: string,
+    objectiveId: string,
+    actorId: string,
+  ): Promise<MissionParticipantView> {
+    const now = this.clock.now();
+    const attempt = await this.requireAttempt(attemptId);
+    if (attempt.explorerId !== actorId) {
+      throw new ForbiddenAttemptActionError(attempt.id, 'complete objective');
+    }
+
+    const mission = await this.requireMission(attempt.missionId);
+    const reconciled = await this.reconcileAndSave(attempt, mission, now);
+    if (reconciled.status === 'EXPIRED') {
+      throw new AttemptExpiredError(reconciled.id);
+    }
+    const objective = mission.objectives.find(
+      (item) => item.id === objectiveId,
+    );
+    if (objective === undefined) {
+      throw new ObjectiveNotFoundError(objectiveId);
+    }
+    const completed = completeObjectiveProgress(
+      reconciled,
+      objective,
+      actorId,
+      now,
+    );
+    if (completed !== reconciled) await this.attempts.save(completed);
+    return toMissionParticipantView(completed, mission, now);
   }
 
   /**
