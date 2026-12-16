@@ -7,6 +7,7 @@ Persistent inbox, real-time delivery over SSE and the Engagement module (XP ledg
 - **Persistence:** PostgreSQL through Prisma 7. The client is generated in `src/generated/prisma` (on `pnpm install`).
   - `notifications`: the persistent inbox of each user. UUIDv7 ids sort by time, so the id is also the pagination cursor and the SSE `Last-Event-ID`.
   - `inbox`: ids of the events already handled. An event and its effects are saved in one transaction, so redeliveries are no-ops.
+  - `xp_ledger`: append-only ledger of XP and completed missions (`eventId` unique) for leaderboards (R16); invalidations append a negative compensation row aligned to the original credit's timestamp (RD-09).
 
 ## Requirements
 
@@ -37,6 +38,8 @@ The API listens on `http://localhost:3002/api/notifications`. In development, Sw
 | `GET /inbox/unread-count` | Authenticated | `{ count }` of unread notifications |
 | `POST /inbox/:id/read` | Authenticated | Marks one as read (204, idempotent); 404 if it is not the caller's |
 | `POST /inbox/read-all` | Authenticated | Marks all as read; returns `{ count }` |
+| `GET /leaderboards?criterion=&period=` | Public | Top 50 explorers ranked by `xp` or `missions` for `week`, `month`, or `all_time` in `Europe/Rome` (ties `1, 2, 2, 4`; nickname only, A-07, UC-16.1) |
+| `GET /leaderboards/me?criterion=&period=` | Authenticated | The caller's own position in the selected leaderboard, even outside the top 50, or `null` if unranked (UC-16.2) |
 
 **Authentication.** The service only verifies tokens: it checks identity's post-quantum ML-DSA-44 access tokens locally against `JWKS_URL` (AKP JWKS), and requires the `iss`/`aud` values in `JWT_ISSUER`/`JWT_AUDIENCE`. The keys are cached and fetched again when a token has an unknown `kid`. The token comes from the `sq_access` cookie or from an `Authorization: Bearer` header. Identity must be running (or reachable at `JWKS_URL`) for authenticated calls.
 

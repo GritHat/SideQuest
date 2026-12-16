@@ -288,6 +288,232 @@
           "Inbox"
         ]
       }
+    },
+    "/api/notifications/leaderboards": {
+      "get": {
+        "operationId": "LeaderboardsController_getLeaderboard",
+        "parameters": [
+          {
+            "name": "criterion",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": "xp",
+              "type": "string",
+              "enum": [
+                "xp",
+                "missions"
+              ]
+            }
+          },
+          {
+            "name": "period",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": "week",
+              "type": "string",
+              "enum": [
+                "week",
+                "month",
+                "all_time"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Top 50 explorers ranked with ties sharing the same rank (1, 2, 2, 4)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "criterion": {
+                      "type": "string",
+                      "enum": [
+                        "xp",
+                        "missions"
+                      ]
+                    },
+                    "period": {
+                      "type": "string",
+                      "enum": [
+                        "week",
+                        "month",
+                        "all_time"
+                      ]
+                    },
+                    "windowStart": {
+                      "nullable": true,
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "rank": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 9007199254740991
+                          },
+                          "username": {
+                            "type": "string"
+                          },
+                          "score": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 9007199254740991
+                          }
+                        },
+                        "required": [
+                          "rank",
+                          "username",
+                          "score"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "criterion",
+                    "period",
+                    "windowStart",
+                    "items"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid criterion or period"
+          }
+        },
+        "summary": "Top 50 leaderboard by criterion and period (UC-16.1)",
+        "tags": [
+          "Leaderboards"
+        ]
+      }
+    },
+    "/api/notifications/leaderboards/me": {
+      "get": {
+        "operationId": "LeaderboardsController_getMyPosition",
+        "parameters": [
+          {
+            "name": "criterion",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": "xp",
+              "type": "string",
+              "enum": [
+                "xp",
+                "missions"
+              ]
+            }
+          },
+          {
+            "name": "period",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": "week",
+              "type": "string",
+              "enum": [
+                "week",
+                "month",
+                "all_time"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "criterion": {
+                      "type": "string",
+                      "enum": [
+                        "xp",
+                        "missions"
+                      ]
+                    },
+                    "period": {
+                      "type": "string",
+                      "enum": [
+                        "week",
+                        "month",
+                        "all_time"
+                      ]
+                    },
+                    "windowStart": {
+                      "nullable": true,
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "entry": {
+                      "nullable": true,
+                      "type": "object",
+                      "properties": {
+                        "rank": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 9007199254740991
+                        },
+                        "username": {
+                          "type": "string"
+                        },
+                        "score": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "rank",
+                        "username",
+                        "score"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "criterion",
+                    "period",
+                    "windowStart",
+                    "entry"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid criterion or period"
+          },
+          "401": {
+            "description": "Missing, invalid or expired access token"
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Signed-in user position in the selected leaderboard, even outside the top 50 (UC-16.2)",
+        "tags": [
+          "Leaderboards"
+        ]
+      }
     }
   },
   "info": {
