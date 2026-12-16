@@ -40,7 +40,8 @@ The API listens on `http://localhost:3001/api/quests`. In development, Swagger U
 | --- | --- | --- |
 | `GET /health` | Public | Health check |
 | `POST /missions` | User | Create a draft; the caller is the author (UC-02.1) |
-| `GET /missions/:id` | Public | Preview of a published mission; secret timed missions show only the approximate zone (UC-03.4) |
+| `GET /missions` | Public | Paginated catalog of published missions with search and filters; omits `authorId` (A-07) and secrets (UC-03.1 – UC-03.3) |
+| `GET /missions/:id` | Public | Preview of a published mission; omits `authorId` (A-07) and secret timed missions show only the approximate zone (UC-03.4) |
 | `GET /missions/:id/manage` | Author, admin | Full mission with objectives and exact location |
 | `PATCH /missions/:id` | Author | Edit while the mission is editable (UC-02.2) |
 | `DELETE /missions/:id` | Author | Delete a draft; published missions are withdrawn instead (A-09) |

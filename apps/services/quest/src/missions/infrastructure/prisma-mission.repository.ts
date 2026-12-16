@@ -6,12 +6,34 @@ import {
   type OutboxMessage,
   toOutboxRow,
 } from '../../events/outbox-message.js';
-import type { MissionRepository } from '../application/mission.repository.js';
+import type {
+  MissionPage,
+  MissionRepository,
+} from '../application/mission.repository.js';
 import type { Mission } from '../domain/mission.js';
 import type { ApproximateZone, GeoPoint } from '../domain/mission.types.js';
+import type { ListMissionsQueryDto } from '../schemas/mission.schemas.js';
 
 type MissionRow = Prisma.MissionModel & {
   objectives: Prisma.MissionObjectiveModel[];
+};
+
+type MissionGeoPoints = {
+  location: GeoPoint | null;
+  approximateCenter: GeoPoint | null;
+};
+
+type GeoPointRow = {
+  id: string;
+  location_lat: number | null;
+  location_lng: number | null;
+  zone_lat: number | null;
+  zone_lng: number | null;
+};
+
+const EMPTY_GEO_POINTS: MissionGeoPoints = {
+  location: null,
+  approximateCenter: null,
 };
 
 /**
@@ -35,7 +57,7 @@ export class PrismaMissionRepository implements MissionRepository {
       return null;
     }
 
-    const points = await this.readGeoPoints(id);
+    const points = (await this.readGeoPoints([id])).get(id) ?? EMPTY_GEO_POINTS;
     return toDomain(row, points);
   }
 
@@ -81,13 +103,12 @@ export class PrismaMissionRepository implements MissionRepository {
         select: { version: true },
       });
 
-      const zoneCenter: GeoPoint | null =
-        mission.approximateZone === null
-          ? null
-          : {
-              lat: mission.approximateZone.centerLat,
-              lng: mission.approximateZone.centerLng,
-            };
+      const zoneCenter: GeoPoint | null = mission.approximateZone
+        ? {
+            lat: mission.approximateZone.centerLat,
+            lng: mission.approximateZone.centerLng,
+          }
+        : null;
       await tx.$executeRaw`
         UPDATE "missions"
         SET "location" = ${pointSql(mission.location)},
@@ -110,39 +131,94 @@ export class PrismaMissionRepository implements MissionRepository {
     await this.prisma.mission.delete({ where: { id } });
   }
 
-  private async readGeoPoints(id: string): Promise<{
-    location: GeoPoint | null;
-    approximateCenter: GeoPoint | null;
-  }> {
-    const rows = await this.prisma.$queryRaw<
-      {
-        location_lat: number | null;
-        location_lng: number | null;
-        zone_lat: number | null;
-        zone_lng: number | null;
-      }[]
-    >`
-      SELECT ST_Y("location"::geometry) AS "location_lat",
+  async findPublished(
+    filters: ListMissionsQueryDto,
+    now: Date,
+  ): Promise<MissionPage> {
+    const where = await this.buildPublishedWhere(filters, now);
+    const [rows, total] = await Promise.all([
+      this.prisma.mission.findMany({
+        where,
+        include: { objectives: { orderBy: { order: 'asc' } } },
+        orderBy: [{ publishedAt: 'desc' }, { id: 'desc' }],
+        skip: filters.offset,
+        take: filters.limit,
+      }),
+      this.prisma.mission.count({ where }),
+    ]);
+
+    const pointsById = await this.readGeoPoints(rows.map((row) => row.id));
+    return {
+      items: rows.map((row) =>
+        toDomain(row, pointsById.get(row.id) ?? EMPTY_GEO_POINTS),
+      ),
+      total,
+    };
+  }
+
+  private async buildPublishedWhere(
+    filters: ListMissionsQueryDto,
+    now: Date,
+  ): Promise<Prisma.MissionWhereInput> {
+    const where: Prisma.MissionWhereInput = {
+      status: 'PUBLISHED',
+      mode: filters.mode,
+      difficulty: filters.difficulty,
+      ...availabilityWhere(filters.availability, now),
+    };
+
+    if (filters.category !== undefined) {
+      where.category = { equals: filters.category, mode: 'insensitive' };
+    }
+
+    if (filters.q !== undefined) {
+      // Never search inside objectives so secret mission objectives cannot be probed (RNF-03).
+      where.OR = [
+        { title: { contains: filters.q, mode: 'insensitive' } },
+        { presentation: { contains: filters.q, mode: 'insensitive' } },
+      ];
+    }
+
+    if (filters.hasLocation !== undefined) {
+      where.id = { in: await this.findIdsByLocation(filters.hasLocation) };
+    }
+
+    return where;
+  }
+
+  private async findIdsByLocation(hasLocation: boolean): Promise<string[]> {
+    const rows = await this.prisma.$queryRaw<{ id: string }[]>`
+      SELECT "id" FROM "missions"
+      WHERE "status" = 'PUBLISHED'
+        AND (CASE WHEN "mode" = 'SECRET_TIMED' THEN "approximate_center" ELSE "location" END IS NOT NULL) = ${hasLocation}`;
+    return rows.map((row) => row.id);
+  }
+
+  private async readGeoPoints(
+    ids: readonly string[],
+  ): Promise<Map<string, MissionGeoPoints>> {
+    if (ids.length === 0) {
+      return new Map();
+    }
+
+    const rows = await this.prisma.$queryRaw<GeoPointRow[]>`
+      SELECT "id",
+             ST_Y("location"::geometry) AS "location_lat",
              ST_X("location"::geometry) AS "location_lng",
              ST_Y("approximate_center"::geometry) AS "zone_lat",
              ST_X("approximate_center"::geometry) AS "zone_lng"
       FROM "missions"
-      WHERE "id" = ${id}`;
+      WHERE "id" = ANY(${[...ids]}::uuid[])`;
 
-    const row = rows[0];
-    if (row === undefined) {
-      return { location: null, approximateCenter: null };
-    }
-    return {
-      location:
-        row.location_lat === null || row.location_lng === null
-          ? null
-          : { lat: row.location_lat, lng: row.location_lng },
-      approximateCenter:
-        row.zone_lat === null || row.zone_lng === null
-          ? null
-          : { lat: row.zone_lat, lng: row.zone_lng },
-    };
+    return new Map(
+      rows.map((row) => [
+        row.id,
+        {
+          location: toGeoPoint(row.location_lat, row.location_lng),
+          approximateCenter: toGeoPoint(row.zone_lat, row.zone_lng),
+        },
+      ]),
+    );
   }
 }
 
@@ -186,17 +262,39 @@ async function syncObjectives(
   }
 }
 
-function pointSql(point: GeoPoint | null): Prisma.Sql {
-  if (point === null) {
-    return Prisma.sql`NULL`;
+function availabilityWhere(
+  availability: ListMissionsQueryDto['availability'],
+  now: Date,
+): Prisma.MissionWhereInput {
+  switch (availability) {
+    case 'AVAILABLE':
+      // A-03: t = endsAt is already out of time.
+      return {
+        AND: [
+          { OR: [{ startsAt: null }, { startsAt: { lte: now } }] },
+          { OR: [{ endsAt: null }, { endsAt: { gt: now } }] },
+        ],
+      };
+    case 'UPCOMING':
+      return { startsAt: { gt: now } };
+    case 'ENDED':
+      return { endsAt: { lte: now } };
+    case 'ALL':
+      return {};
   }
-  return Prisma.sql`ST_SetSRID(ST_MakePoint(${point.lng}, ${point.lat}), 4326)::geography`;
 }
 
-function toDomain(
-  row: MissionRow,
-  points: { location: GeoPoint | null; approximateCenter: GeoPoint | null },
-): Mission {
+function toGeoPoint(lat: number | null, lng: number | null): GeoPoint | null {
+  return lat === null || lng === null ? null : { lat, lng };
+}
+
+function pointSql(point: GeoPoint | null): Prisma.Sql {
+  return point === null
+    ? Prisma.sql`NULL`
+    : Prisma.sql`ST_SetSRID(ST_MakePoint(${point.lng}, ${point.lat}), 4326)::geography`;
+}
+
+function toDomain(row: MissionRow, points: MissionGeoPoints): Mission {
   const approximateZone: ApproximateZone | null =
     points.approximateCenter === null
       ? null

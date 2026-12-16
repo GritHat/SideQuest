@@ -112,8 +112,10 @@ describe('Missions API (/api/quests/missions)', () => {
       mode: 'SECRET_TIMED',
       objectivesCount: 1,
     });
+    expect(preview.body).not.toHaveProperty('authorId');
     expect(preview.body).not.toHaveProperty('objectives');
     expect(preview.body).not.toHaveProperty('location');
+    expect(JSON.stringify(preview.body)).not.toContain(author);
     expect(JSON.stringify(preview.body)).not.toContain('SECRET_OBJECTIVE');
 
     await http()

@@ -107,7 +107,6 @@ export type InvalidateMissionInputDto = z.infer<
 
 const publicBaseFields = {
   id: z.string(),
-  authorId: z.string(),
   status: z.enum(MISSION_STATUSES),
   title: z.string(),
   presentation: z.string(),
@@ -173,7 +172,6 @@ function serializeWindow(mission: Mission) {
 export function toMissionPublicView(mission: Mission): MissionPublicView {
   const base = {
     id: mission.id,
-    authorId: mission.authorId,
     status: mission.status,
     title: mission.title,
     presentation: mission.presentation,
@@ -228,3 +226,38 @@ export function toMissionAuthorView(mission: Mission): MissionAuthorView {
     invalidationReason: mission.invalidationReason,
   });
 }
+
+export const MISSION_AVAILABILITY_FILTERS = [
+  'ALL',
+  'AVAILABLE',
+  'UPCOMING',
+  'ENDED',
+] as const;
+export type MissionAvailabilityFilter =
+  (typeof MISSION_AVAILABILITY_FILTERS)[number];
+
+export const listMissionsQuerySchema = z
+  .object({
+    q: z.string().trim().min(1).max(100).optional(),
+    category: z.string().trim().min(1).max(MAX_CATEGORY_LENGTH).optional(),
+    availability: z.enum(MISSION_AVAILABILITY_FILTERS).default('ALL'),
+    mode: z.enum(MISSION_MODES).optional(),
+    difficulty: z.enum(MISSION_DIFFICULTIES).optional(),
+    //hasLocation:Transform string to boolean since query params are always strings
+    hasLocation: z
+      .enum(['true', 'false'])
+      .transform((value) => value === 'true')
+      .optional(),
+    limit: z.coerce.number().int().min(1).max(50).default(20),
+    offset: z.coerce.number().int().min(0).default(0),
+  })
+  .strict();
+
+export type ListMissionsQueryDto = z.infer<typeof listMissionsQuerySchema>;
+
+export const missionPublicPageSchema = z.object({
+  items: z.array(missionPublicViewSchema),
+  total: z.number().int().min(0),
+});
+
+export type MissionPublicPage = z.infer<typeof missionPublicPageSchema>;
