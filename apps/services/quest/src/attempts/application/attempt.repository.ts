@@ -1,7 +1,12 @@
 import type { OutboxMessage } from '../../events/outbox-message.js';
 import type { Mission } from '../../missions/domain/mission.js';
 import type { Attempt } from '../domain/attempt.js';
-import type { AttemptStatus } from '../domain/attempt.types.js';
+import type {
+  AttemptStatus,
+  EvidenceReview,
+  EvidenceSubmission,
+  XpAward,
+} from '../domain/attempt.types.js';
 
 export const ATTEMPT_REPOSITORY = Symbol('ATTEMPT_REPOSITORY');
 export const ACCEPT_IDEMPOTENCY_STORE = Symbol('ACCEPT_IDEMPOTENCY_STORE');
@@ -29,6 +34,10 @@ export interface AttemptRepository {
     query: AttemptListQuery,
   ): Promise<AttemptPage>;
   findOverdueInProgress(now: Date, explorerId?: string): Promise<Attempt[]>;
+  findEvidenceById(id: string): Promise<EvidenceSubmission | null>;
+  findEvidenceReviewByEvidenceId(
+    evidenceId: string,
+  ): Promise<EvidenceReview | null>;
   /**
    * Saves the attempt and, in the same transaction (manifesto §3, RNF-07):
    * - writes `events` to the outbox;
@@ -43,6 +52,8 @@ export interface AttemptRepository {
 export interface AttemptSaveOptions {
   readonly events?: readonly OutboxMessage[];
   readonly idempotency?: AcceptIdempotencyScope;
+  readonly evidenceReview?: EvidenceReview;
+  readonly xpAward?: XpAward;
 }
 
 export interface AcceptIdempotencyScope {

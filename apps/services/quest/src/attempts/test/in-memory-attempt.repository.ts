@@ -11,6 +11,11 @@ import type {
 } from '../application/attempt.repository.js';
 import type { Attempt } from '../domain/attempt.js';
 import { isAttemptExpiredAt } from '../domain/attempt.lifecycle.js';
+import type {
+  EvidenceReview,
+  EvidenceSubmission,
+  XpAward,
+} from '../domain/attempt.types.js';
 
 export class InMemoryAttemptRepository implements AttemptRepository {
   private readonly store = new Map<string, Attempt>();
@@ -80,18 +85,52 @@ export class InMemoryAttemptRepository implements AttemptRepository {
 
   async save(
     attempt: Attempt,
-    { events = [], idempotency }: AttemptSaveOptions = {},
+    {
+      events = [],
+      idempotency,
+      evidenceReview,
+      xpAward,
+    }: AttemptSaveOptions = {},
   ): Promise<void> {
     const created = !this.store.has(attempt.id);
     this.store.set(attempt.id, attempt);
     if (created && idempotency !== undefined) {
       this.idempotency.record(idempotency, attempt.id);
     }
+    if (evidenceReview !== undefined) {
+      if (this.reviews.has(evidenceReview.evidenceId)) {
+        return;
+      }
+      this.reviews.set(evidenceReview.evidenceId, evidenceReview);
+    }
+    if (xpAward !== undefined) {
+      if (!this.xpAwards.has(xpAward.attemptId)) {
+        this.xpAwards.set(xpAward.attemptId, xpAward);
+      }
+    }
     this.events.push(...events);
   }
 
   count(): number {
     return this.store.size;
+  }
+
+  private readonly evidence = new Map<string, EvidenceSubmission>();
+  private readonly reviews = new Map<string, EvidenceReview>();
+  readonly xpAwards = new Map<string, XpAward>();
+
+  async findEvidenceById(id: string): Promise<EvidenceSubmission | null> {
+    return this.evidence.get(id) ?? null;
+  }
+
+  async findEvidenceReviewByEvidenceId(
+    evidenceId: string,
+  ): Promise<EvidenceReview | null> {
+    return this.reviews.get(evidenceId) ?? null;
+  }
+
+  seedEvidence(evidence: EvidenceSubmission): void {
+    this.evidence.set(evidence.id, evidence);
   }
 }
 

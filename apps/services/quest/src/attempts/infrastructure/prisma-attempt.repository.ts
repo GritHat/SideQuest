@@ -9,8 +9,15 @@ import type {
   AttemptRepository,
   AttemptSaveOptions,
 } from '../application/attempt.repository.js';
-import { AttemptAlreadyExistsError } from '../domain/attempt.errors.js';
+import {
+  AttemptAlreadyExistsError,
+  EvidenceAlreadyReviewedError,
+} from '../domain/attempt.errors.js';
 import type { Attempt } from '../domain/attempt.js';
+import type {
+  EvidenceReview,
+  EvidenceSubmission,
+} from '../domain/attempt.types.js';
 
 type AttemptRow = Prisma.AttemptModel & {
   objectivesProgress: Prisma.AttemptObjectiveProgressModel[];
@@ -117,7 +124,12 @@ export class PrismaAttemptRepository implements AttemptRepository {
 
   async save(
     attempt: Attempt,
-    { events = [], idempotency }: AttemptSaveOptions = {},
+    {
+      events = [],
+      idempotency,
+      evidenceReview,
+      xpAward,
+    }: AttemptSaveOptions = {},
   ): Promise<void> {
     try {
       await this.prisma.$transaction(async (tx) => {
@@ -205,14 +217,56 @@ export class PrismaAttemptRepository implements AttemptRepository {
             ),
           });
         }
+
+        if (evidenceReview !== undefined) {
+          const existingReview = await this.findEvidenceReviewByEvidenceId(
+            evidenceReview.evidenceId,
+          );
+          if (existingReview !== null) {
+            throw new EvidenceAlreadyReviewedError(evidenceReview.evidenceId);
+          }
+          await tx.evidenceReview.create({
+            data: {
+              id: evidenceReview.id,
+              evidenceId: evidenceReview.evidenceId,
+              attemptId: evidenceReview.attemptId,
+              objectiveId: evidenceReview.objectiveId,
+              reviewerId: evidenceReview.reviewerId,
+              decision: evidenceReview.decision,
+              feedback: evidenceReview.feedback,
+              reviewedAt: evidenceReview.reviewedAt,
+            },
+          });
+        }
+
+        if (xpAward !== undefined) {
+          await tx.xpLedgerEntry.create({
+            data: {
+              id: xpAward.id,
+              attemptId: xpAward.attemptId,
+              missionId: xpAward.missionId,
+              explorerId: xpAward.explorerId,
+              xp: xpAward.xp,
+              awardedAt: xpAward.awardedAt,
+            },
+          });
+        }
       });
     } catch (error) {
       if (
         error instanceof Prisma.PrismaClientKnownRequestError &&
         error.code === 'P2002'
       ) {
-        // Two concurrent acceptances of the same mission by the same explorer:
-        // the unique (mission_id, explorer_id) lets one through (A-02).
+        if (evidenceReview !== undefined) {
+          const existingReview = await this.findEvidenceReviewByEvidenceId(
+            evidenceReview.evidenceId,
+          );
+          if (existingReview !== null) {
+            throw new EvidenceAlreadyReviewedError(evidenceReview.evidenceId);
+          }
+        }
+
+        // Concurrent acceptance of the same mission/explorer (A-02).
         const winner = await this.findByMissionAndExplorer(
           attempt.missionId,
           attempt.explorerId,
@@ -227,5 +281,37 @@ export class PrismaAttemptRepository implements AttemptRepository {
       }
       throw error;
     }
+  }
+
+  async findEvidenceById(id: string): Promise<EvidenceSubmission | null> {
+    const row = await this.prisma.evidenceSubmission.findUnique({
+      where: { id },
+    });
+    if (row === null) return null;
+    return {
+      id: row.id,
+      attemptId: row.attemptId,
+      objectiveId: row.objectiveId,
+      submittedAt: row.submittedAt,
+    };
+  }
+
+  async findEvidenceReviewByEvidenceId(
+    evidenceId: string,
+  ): Promise<EvidenceReview | null> {
+    const row = await this.prisma.evidenceReview.findUnique({
+      where: { evidenceId },
+    });
+    if (row === null) return null;
+    return {
+      id: row.id,
+      evidenceId: row.evidenceId,
+      attemptId: row.attemptId,
+      objectiveId: row.objectiveId,
+      reviewerId: row.reviewerId,
+      decision: row.decision,
+      feedback: row.feedback,
+      reviewedAt: row.reviewedAt,
+    };
   }
 }
