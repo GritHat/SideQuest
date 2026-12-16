@@ -11,8 +11,7 @@
     "typecheck": "turbo run typecheck",
     "lint": "turbo run lint",
     "test": "turbo run test",
-    "format": "turbo run format",
-    "docs:status": "node scripts/generate-backend-status.mjs"
+    "format": "turbo run format"
   },
   "devDependencies": {
     "turbo": "^2.5.4"
