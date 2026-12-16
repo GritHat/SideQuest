@@ -3539,9 +3539,6 @@
         "security": [
           {
             "cookie": []
-          },
-          {
-            "cookie": []
           }
         ],
         "summary": "Mark a self-reported objective complete (UC-05.1)",
@@ -3820,6 +3817,7 @@
     },
     "/api/quests/attempts/{attemptId}/evidence/{evidenceId}/review": {
       "post": {
+        "description": "A retry with the same Idempotency-Key returns the outcome of the first review instead of a conflict (RNF-07).",
         "operationId": "AttemptsController_reviewEvidence",
         "parameters": [
           {
@@ -3841,6 +3839,15 @@
               "format": "uuid",
               "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
             }
+          },
+          {
+            "name": "Idempotency-Key",
+            "required": false,
+            "in": "header",
+            "description": "Client-chosen key, 1–128 characters, reused on retries",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "requestBody": {
@@ -3848,25 +3855,49 @@
           "content": {
             "application/json": {
               "schema": {
-                "type": "object",
-                "properties": {
-                  "decision": {
-                    "type": "string",
-                    "enum": [
-                      "APPROVED",
-                      "REJECTED"
-                    ]
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "decision": {
+                        "type": "string",
+                        "enum": [
+                          "APPROVED"
+                        ]
+                      },
+                      "feedback": {
+                        "nullable": true,
+                        "type": "string",
+                        "maxLength": 500
+                      }
+                    },
+                    "required": [
+                      "decision"
+                    ],
+                    "additionalProperties": false
                   },
-                  "feedback": {
-                    "nullable": true,
-                    "type": "string",
-                    "maxLength": 500
+                  {
+                    "type": "object",
+                    "properties": {
+                      "decision": {
+                        "type": "string",
+                        "enum": [
+                          "REJECTED"
+                        ]
+                      },
+                      "feedback": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 500
+                      }
+                    },
+                    "required": [
+                      "decision",
+                      "feedback"
+                    ],
+                    "additionalProperties": false
                   }
-                },
-                "required": [
-                  "decision"
-                ],
-                "additionalProperties": false
+                ]
               }
             }
           }
@@ -4095,25 +4126,22 @@
             }
           },
           "400": {
-            "description": "Rejected evidence requires feedback up to 500 characters"
+            "description": "Rejected evidence requires feedback up to 500 characters, or the input is malformed"
           },
           "401": {
             "description": "Missing, invalid or expired access token"
           },
           "403": {
-            "description": "The caller is neither the mission author nor an admin"
+            "description": "The caller is neither the mission author nor an admin, or is trying to verify their own evidence"
           },
           "404": {
             "description": "No such attempt or evidence submission"
           },
           "409": {
-            "description": "Evidence was already reviewed or the attempt is not IN_REVIEW"
+            "description": "Evidence was already reviewed, the attempt is not IN_REVIEW, or the mission is invalidated"
           }
         },
         "security": [
-          {
-            "cookie": []
-          },
           {
             "cookie": []
           }

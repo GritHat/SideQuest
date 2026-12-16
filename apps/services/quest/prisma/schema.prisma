@@ -148,9 +148,10 @@ model Attempt {
   mission            Mission                    @relation(fields: [missionId], references: [id], onDelete: Restrict)
   objectivesProgress AttemptObjectiveProgress[]
   idempotencyKeys    AcceptIdempotencyKey[]
-  evidenceSubmissions EvidenceSubmission[]
-  evidenceReviews     EvidenceReview[]
-  xpLedgerEntries     XpLedgerEntry[]
+  evidenceSubmissions Evidence[]
+  evidenceReviews     Review[]
+  xpAwards            XpAward[]
+  reviewIdempotencyKeys ReviewIdempotencyKey[]
 
   @@unique([missionId, explorerId])
   @@index([explorerId])
@@ -166,7 +167,7 @@ model AttemptObjectiveProgress {
 
   attempt   Attempt          @relation(fields: [attemptId], references: [id], onDelete: Cascade)
   objective MissionObjective @relation(fields: [objectiveId], references: [id], onDelete: Restrict)
-  evidenceSubmissions EvidenceSubmission[]
+  evidenceSubmissions Evidence[]
 
   @@id([attemptId, objectiveId])
   @@map("attempt_objective_progress")
@@ -186,7 +187,9 @@ model AcceptIdempotencyKey {
   @@map("accept_idempotency_keys")
 }
 
-model EvidenceSubmission {
+/// The submitted proof of an objective (MANIFESTO.md §2: `evidence`). The
+/// content itself arrives with the evidence upload PR in `evidence_blobs`.
+model Evidence {
   id          String   @id @db.Uuid
   attemptId   String   @map("attempt_id") @db.Uuid
   objectiveId String   @map("objective_id") @db.Uuid
@@ -194,13 +197,14 @@ model EvidenceSubmission {
 
   attempt   Attempt                   @relation(fields: [attemptId], references: [id], onDelete: Cascade)
   progress  AttemptObjectiveProgress  @relation(fields: [attemptId, objectiveId], references: [attemptId, objectiveId], onDelete: Cascade)
-  review    EvidenceReview?
+  review    Review?
 
   @@index([attemptId, objectiveId, submittedAt])
-  @@map("evidence_submissions")
+  @@map("evidence")
 }
 
-model EvidenceReview {
+/// The outcome of a verification (MANIFESTO.md §2: `reviews`, RD-07).
+model Review {
   id          String          @id @db.Uuid
   evidenceId  String          @unique @map("evidence_id") @db.Uuid
   attemptId   String          @map("attempt_id") @db.Uuid
@@ -210,14 +214,17 @@ model EvidenceReview {
   feedback    String?
   reviewedAt  DateTime        @map("reviewed_at") @db.Timestamptz(6)
 
-  evidence EvidenceSubmission @relation(fields: [evidenceId], references: [id], onDelete: Cascade)
-  attempt  Attempt            @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  evidence Evidence @relation(fields: [evidenceId], references: [id], onDelete: Cascade)
+  attempt  Attempt  @relation(fields: [attemptId], references: [id], onDelete: Cascade)
 
   @@index([attemptId, objectiveId, reviewedAt])
-  @@map("evidence_reviews")
+  @@map("reviews")
 }
 
-model XpLedgerEntry {
+/// A-08 guard of the `quest` service: at most one XP award per attempt, kept
+/// across the attempt's lifetime. The authoritative append-only `xp_ledger`
+/// with compensations lives in `notifications` (MANIFESTO.md §2, ADR-16).
+model XpAward {
   id         String   @id @db.Uuid
   attemptId  String   @unique @map("attempt_id") @db.Uuid
   missionId  String   @map("mission_id") @db.Uuid
@@ -225,8 +232,22 @@ model XpLedgerEntry {
   xp         Int
   awardedAt  DateTime @map("awarded_at") @db.Timestamptz(6)
 
-  attempt Attempt @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  attempt Attempt @relation(fields: [attemptId], references: [id], onDelete: Restrict)
 
   @@index([explorerId, awardedAt])
-  @@map("xp_ledger")
+  @@map("xp_awards")
+}
+
+/// RNF-07 / UC-05.3: idempotent retries of evidence reviews.
+model ReviewIdempotencyKey {
+  reviewerId String @map("reviewer_id") @db.Uuid
+  evidenceId String @map("evidence_id") @db.Uuid
+  key        String
+  attemptId  String @map("attempt_id") @db.Uuid
+
+  attempt Attempt @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+
+  @@id([reviewerId, evidenceId, key])
+  @@index([attemptId])
+  @@map("review_idempotency_keys")
 }

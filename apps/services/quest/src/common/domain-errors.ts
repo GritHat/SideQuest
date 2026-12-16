@@ -10,6 +10,7 @@ import {
 
 import {
   AttemptAlreadyExistsError,
+  AttemptConcurrentModificationError,
   AttemptError,
   AttemptExpiredError,
   AttemptNotFoundError,
@@ -106,6 +107,11 @@ function attemptToHttp(error: AttemptError): HttpException | undefined {
     return new BadRequestException(error.message);
   }
   if (error instanceof EvidenceAlreadyReviewedError) {
+    return new ConflictException(error.message);
+  }
+  if (error instanceof AttemptConcurrentModificationError) {
+    // ADR-06 optimistic concurrency: retry with the same Idempotency-Key
+    // (the service replays when the winner used the same key).
     return new ConflictException(error.message);
   }
   return undefined;

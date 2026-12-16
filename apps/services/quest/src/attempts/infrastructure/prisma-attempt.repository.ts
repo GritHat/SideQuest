@@ -11,6 +11,7 @@ import type {
 } from '../application/attempt.repository.js';
 import {
   AttemptAlreadyExistsError,
+  AttemptConcurrentModificationError,
   EvidenceAlreadyReviewedError,
 } from '../domain/attempt.errors.js';
 import type { Attempt } from '../domain/attempt.js';
@@ -33,6 +34,7 @@ function toDomain(row: AttemptRow): Attempt {
     deadline: row.deadline,
     finishedAt: row.finishedAt,
     updatedAt: row.updatedAt,
+    version: row.version,
     objectivesProgress: row.objectivesProgress.map((progressRow) => ({
       objectiveId: progressRow.objectiveId,
       status: progressRow.status,
@@ -127,6 +129,7 @@ export class PrismaAttemptRepository implements AttemptRepository {
     {
       events = [],
       idempotency,
+      reviewIdempotency,
       evidenceReview,
       xpAward,
     }: AttemptSaveOptions = {},
@@ -135,11 +138,15 @@ export class PrismaAttemptRepository implements AttemptRepository {
       await this.prisma.$transaction(async (tx) => {
         const existing = await tx.attempt.findUnique({
           where: { id: attempt.id },
-          select: { id: true },
+          select: { version: true },
         });
 
         let version: number;
         if (existing === null) {
+          if (attempt.version !== 0) {
+            // The caller mutated a loaded aggregate that was deleted meanwhile.
+            throw new AttemptConcurrentModificationError(attempt.id);
+          }
           ({ version } = await tx.attempt.create({
             data: {
               id: attempt.id,
@@ -181,31 +188,36 @@ export class PrismaAttemptRepository implements AttemptRepository {
             });
           }
         } else {
-          // version counts saves: it orders this attempt's events for consumers.
-          ({ version } = await tx.attempt.update({
-            where: { id: attempt.id },
+          // Optimistic concurrency (ADR-06): the conditional UPDATE re-checks
+          // `version` under the row lock, so a save that raced with another
+          // one (a second review, an abandon) matches 0 rows instead of
+          // silently overwriting the winner's progress.
+          const updated = await tx.attempt.updateMany({
+            where: { id: attempt.id, version: attempt.version },
             data: {
               status: attempt.status,
               deadline: attempt.deadline,
               finishedAt: attempt.finishedAt,
               updatedAt: attempt.updatedAt,
               version: { increment: 1 },
-              objectivesProgress: {
-                update: attempt.objectivesProgress.map(
-                  ({ objectiveId, status, completedAt }) => ({
-                    where: {
-                      attemptId_objectiveId: {
-                        attemptId: attempt.id,
-                        objectiveId,
-                      },
-                    },
-                    data: { status, completedAt },
-                  }),
-                ),
-              },
             },
-            select: { version: true },
-          }));
+          });
+          if (updated.count === 0) {
+            throw new AttemptConcurrentModificationError(attempt.id);
+          }
+          // `version` orders this attempt's events for consumers.
+          version = attempt.version + 1;
+          for (const progress of attempt.objectivesProgress) {
+            await tx.attemptObjectiveProgress.update({
+              where: {
+                attemptId_objectiveId: {
+                  attemptId: attempt.id,
+                  objectiveId: progress.objectiveId,
+                },
+              },
+              data: { status: progress.status, completedAt: progress.completedAt },
+            });
+          }
         }
 
         // Same transaction as the change (manifesto §3). A payload that breaks its
@@ -219,13 +231,16 @@ export class PrismaAttemptRepository implements AttemptRepository {
         }
 
         if (evidenceReview !== undefined) {
-          const existingReview = await this.findEvidenceReviewByEvidenceId(
-            evidenceReview.evidenceId,
-          );
+          // Checked inside the transaction: no TOCTOU window between the read
+          // and the insert (RNF-07); the unique index stays the last guard.
+          const existingReview = await tx.review.findUnique({
+            where: { evidenceId: evidenceReview.evidenceId },
+            select: { id: true },
+          });
           if (existingReview !== null) {
             throw new EvidenceAlreadyReviewedError(evidenceReview.evidenceId);
           }
-          await tx.evidenceReview.create({
+          await tx.review.create({
             data: {
               id: evidenceReview.id,
               evidenceId: evidenceReview.evidenceId,
@@ -240,7 +255,7 @@ export class PrismaAttemptRepository implements AttemptRepository {
         }
 
         if (xpAward !== undefined) {
-          await tx.xpLedgerEntry.create({
+          await tx.xpAward.create({
             data: {
               id: xpAward.id,
               attemptId: xpAward.attemptId,
@@ -251,19 +266,41 @@ export class PrismaAttemptRepository implements AttemptRepository {
             },
           });
         }
+
+        if (reviewIdempotency !== undefined) {
+          // ON CONFLICT DO NOTHING: a key already recorded keeps its first review.
+          await tx.reviewIdempotencyKey.createMany({
+            data: [
+              {
+                reviewerId: reviewIdempotency.reviewerId,
+                evidenceId: reviewIdempotency.evidenceId,
+                key: reviewIdempotency.key,
+                attemptId: attempt.id,
+              },
+            ],
+            skipDuplicates: true,
+          });
+        }
       });
     } catch (error) {
       if (
         error instanceof Prisma.PrismaClientKnownRequestError &&
         error.code === 'P2002'
       ) {
-        if (evidenceReview !== undefined) {
-          const existingReview = await this.findEvidenceReviewByEvidenceId(
-            evidenceReview.evidenceId,
+        const target = error.meta?.target;
+        const constraint = Array.isArray(target)
+          ? target.map(String).join(',')
+          : typeof target === 'string'
+            ? target
+            : '';
+        if (constraint.includes('reviews_evidence_id_key')) {
+          throw new EvidenceAlreadyReviewedError(
+            evidenceReview?.evidenceId ?? 'unknown',
           );
-          if (existingReview !== null) {
-            throw new EvidenceAlreadyReviewedError(evidenceReview.evidenceId);
-          }
+        }
+        if (constraint.includes('xp_awards_attempt_id_key')) {
+          // The attempt already succeeded: this save raced with the winner.
+          throw new AttemptConcurrentModificationError(attempt.id);
         }
 
         // Concurrent acceptance of the same mission/explorer (A-02).
@@ -284,7 +321,7 @@ export class PrismaAttemptRepository implements AttemptRepository {
   }
 
   async findEvidenceById(id: string): Promise<EvidenceSubmission | null> {
-    const row = await this.prisma.evidenceSubmission.findUnique({
+    const row = await this.prisma.evidence.findUnique({
       where: { id },
     });
     if (row === null) return null;
@@ -299,7 +336,7 @@ export class PrismaAttemptRepository implements AttemptRepository {
   async findEvidenceReviewByEvidenceId(
     evidenceId: string,
   ): Promise<EvidenceReview | null> {
-    const row = await this.prisma.evidenceReview.findUnique({
+    const row = await this.prisma.review.findUnique({
       where: { evidenceId },
     });
     if (row === null) return null;

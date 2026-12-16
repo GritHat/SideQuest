@@ -1,5 +1,4 @@
 import {
-  applyDecorators,
   BadRequestException,
   Body,
   Controller,
@@ -42,18 +41,9 @@ import {
 
 const uuidSchema = z.uuid();
 
-const Authenticated = () =>
-  applyDecorators(
-    ApiCookieAuth(),
-    ApiUnauthorizedResponse({
-      description: 'Missing, invalid or expired access token',
-    }),
-  );
-
 /**
- * R04: an explorer accepts a mission, follows the server-side countdown and
- * may abandon. Every route requires a signed-in user (global guard); whether
- * the caller may act on the attempt is decided by the domain.
+ * Every route requires a signed-in user (global guard), declared once at class
+ * level; whether the caller may act on the attempt is decided by the domain.
  */
 @ApiTags('Attempts')
 @ApiCookieAuth()
@@ -130,7 +120,6 @@ export class AttemptsController {
 
   @Post('attempts/:attemptId/objectives/:objectiveId/complete')
   @HttpCode(200)
-  @Authenticated()
   @ApiOperation({
     summary: 'Mark a self-reported objective complete (UC-05.1)',
   })
@@ -172,29 +161,38 @@ export class AttemptsController {
 
   @Post('attempts/:attemptId/evidence/:evidenceId/review')
   @HttpCode(200)
-  @Authenticated()
   @ApiOperation({
     summary: 'Approve or reject submitted evidence (UC-05.3)',
+    description:
+      'A retry with the same Idempotency-Key returns the outcome of the first review instead of a conflict (RNF-07).',
+  })
+  @ApiHeader({
+    name: 'Idempotency-Key',
+    required: false,
+    description: `Client-chosen key, 1–${MAX_IDEMPOTENCY_KEY_LENGTH} characters, reused on retries`,
   })
   @ApiOkResponse({ standardSchema: missionParticipantViewSchema })
   @ApiForbiddenResponse({
-    description: 'The caller is neither the mission author nor an admin',
+    description:
+      'The caller is neither the mission author nor an admin, or is trying to verify their own evidence',
   })
   @ApiNotFoundResponse({
     description: 'No such attempt or evidence submission',
   })
   @ApiConflictResponse({
     description:
-      'Evidence was already reviewed or the attempt is not IN_REVIEW',
+      'Evidence was already reviewed, the attempt is not IN_REVIEW, or the mission is invalidated',
   })
   @ApiBadRequestResponse({
-    description: 'Rejected evidence requires feedback up to 500 characters',
+    description:
+      'Rejected evidence requires feedback up to 500 characters, or the input is malformed',
   })
   reviewEvidence(
     @CurrentUser() user: AuthUser,
     @Param('attemptId', { schema: uuidSchema }) attemptId: string,
     @Param('evidenceId', { schema: uuidSchema }) evidenceId: string,
     @Body({ schema: evidenceReviewInputSchema }) input: EvidenceReviewInputDto,
+    @Headers('idempotency-key') idempotencyKey?: string,
   ) {
     return this.attempts.reviewEvidence(
       attemptId,
@@ -203,6 +201,7 @@ export class AttemptsController {
       user.roles,
       input.decision,
       input.feedback ?? null,
+      parseIdempotencyKey(idempotencyKey),
     );
   }
 }

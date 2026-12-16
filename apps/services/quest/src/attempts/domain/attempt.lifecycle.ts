@@ -1,4 +1,5 @@
 import type { Mission } from '../../missions/domain/mission.js';
+import { MAX_EVIDENCE_FEEDBACK_LENGTH } from '@sidequest/contracts';
 import type {
   ActorRole,
   Objective,
@@ -100,6 +101,7 @@ export function createAttempt(input: CreateAttemptInput, now: Date): Attempt {
     deadline,
     finishedAt: null,
     updatedAt: now,
+    version: 0,
     objectivesProgress: mission.objectives.map((objective) => ({
       objectiveId: objective.id,
       status: 'PENDING',
@@ -154,14 +156,27 @@ export function computeRemainingMs(attempt: Attempt, now: Date): number | null {
   return Math.max(0, attempt.deadline.getTime() - now.getTime());
 }
 
-/** Marks a self-reported objective complete (UC-05.1); evidence objectives use UC-05.2. */
+export interface ObjectiveCompletionResult {
+  readonly attempt: Attempt;
+  /** A-08: set exactly when this completion succeeds the attempt. */
+  readonly xpAward: Types.XpAward | null;
+}
+
+/**
+ * Marks a self-reported objective complete (UC-05.1); evidence objectives use
+ * UC-05.2. Completing the last objective succeeds the attempt and awards its
+ * XP once (A-08), guarded by the caller's repository in the same transaction.
+ */
 export function completeObjective(
   attempt: Attempt,
+  mission: Mission,
   objective: Objective,
   actorId: string,
   now: Date,
-): Attempt {
+  xpAwardId: string,
+): ObjectiveCompletionResult {
   assertExplorer(attempt, actorId, 'complete objective');
+  assertMissionAllowsCompletion(mission);
 
   const reconciled = reconcileAttemptExpiration(attempt, now);
   if (reconciled.attempt.status === 'EXPIRED') {
@@ -187,7 +202,9 @@ export function completeObjective(
   if (progress === undefined) {
     throw new Errors.ObjectiveNotFoundError(objective.id);
   }
-  if (progress.status === 'COMPLETED') return attempt;
+  if (progress.status === 'COMPLETED') {
+    return { attempt, xpAward: null };
+  }
   if (progress.status !== 'PENDING') {
     throw new Errors.InvalidAttemptTransitionError(
       attempt.id,
@@ -196,15 +213,46 @@ export function completeObjective(
     );
   }
 
+  const objectivesProgress = attempt.objectivesProgress.map((item) =>
+    item.objectiveId === objective.id
+      ? { ...item, status: 'COMPLETED' as const, completedAt: now }
+      : item,
+  );
+
+  if (!objectivesProgress.every((item) => item.status === 'COMPLETED')) {
+    return {
+      attempt: { ...attempt, updatedAt: now, objectivesProgress },
+      xpAward: null,
+    };
+  }
+
   return {
-    ...attempt,
-    updatedAt: now,
-    objectivesProgress: attempt.objectivesProgress.map((item) =>
-      item.objectiveId === objective.id
-        ? { ...item, status: 'COMPLETED', completedAt: now }
-        : item,
-    ),
+    attempt: {
+      ...attempt,
+      status: 'SUCCEEDED',
+      finishedAt: now,
+      updatedAt: now,
+      objectivesProgress,
+    },
+    xpAward: {
+      id: xpAwardId,
+      attemptId: attempt.id,
+      missionId: mission.id,
+      explorerId: attempt.explorerId,
+      xp: mission.xp,
+      awardedAt: now,
+    },
   };
+}
+
+/** RD-08/RD-09: progress is allowed on published missions and on withdrawn ones. */
+function assertMissionAllowsCompletion(mission: Mission): void {
+  if (mission.status !== 'PUBLISHED' && mission.status !== 'WITHDRAWN') {
+    throw new Errors.MissionUnavailableError(
+      mission.id,
+      `mission status is ${mission.status}`,
+    );
+  }
 }
 
 /**
@@ -259,7 +307,25 @@ export interface EvidenceVerificationResult {
   readonly xpAward: Types.XpAward | null;
 }
 
-export const MAX_EVIDENCE_FEEDBACK_LENGTH = 500;
+/**
+ * Authorization for UC-05.3, checked before any existence or state probing
+ * (§0.6, RNF-02): a caller that may not verify evidence always gets 403, never
+ * a 404/409 that reveals evidence of others. Self-verification is forbidden
+ * even for an admin who accepted someone else's mission (A-04, RD-07).
+ */
+export function assertEvidenceReviewer(
+  attempt: Attempt,
+  mission: Mission,
+  reviewerId: string,
+  reviewerRoles: readonly ActorRole[],
+): void {
+  if (
+    attempt.explorerId === reviewerId ||
+    (mission.authorId !== reviewerId && !reviewerRoles.includes('admin'))
+  ) {
+    throw new Errors.ForbiddenEvidenceVerificationError('requested');
+  }
+}
 
 /** UC-05.3: the mission author or an admin approves/rejects submitted evidence. */
 export function verifyEvidence(
@@ -274,12 +340,10 @@ export function verifyEvidence(
   xpAwardId: string,
   now: Date,
 ): EvidenceVerificationResult {
-  if (
-    mission.authorId !== reviewerId &&
-    !reviewerRoles.includes('admin')
-  ) {
-    throw new Errors.ForbiddenEvidenceVerificationError(evidence.id);
-  }
+  assertEvidenceReviewer(attempt, mission, reviewerId, reviewerRoles);
+  // RD-08 allows finishing attempts on withdrawn missions; RD-09 forbids any
+  // progress (and any XP) on invalidated ones.
+  assertMissionAllowsCompletion(mission);
 
   if (evidence.attemptId !== attempt.id) {
     throw new Errors.EvidenceNotFoundError(evidence.id);

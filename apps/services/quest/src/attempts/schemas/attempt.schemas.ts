@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { MAX_EVIDENCE_FEEDBACK_LENGTH } from '@sidequest/contracts';
 import type { Mission } from '../../missions/domain/mission.js';
 import {
   EVIDENCE_FORMATS,
@@ -10,12 +11,10 @@ import { computeRemainingMs } from '../domain/attempt.lifecycle.js';
 import type { Attempt } from '../domain/attempt.js';
 import {
   ATTEMPT_STATUSES,
-  EVIDENCE_DECISIONS,
   OBJECTIVE_PROGRESS_STATUSES,
 } from '../domain/attempt.types.js';
 
 export const MAX_IDEMPOTENCY_KEY_LENGTH = 128;
-export const MAX_EVIDENCE_FEEDBACK_LENGTH = 500;
 
 export const idempotencyKeySchema = z
   .string()
@@ -143,16 +142,30 @@ export type MissionParticipantPage = z.infer<
   typeof missionParticipantPageSchema
 >;
 
+/**
+ * UC-05.3 input (RNF-03): the discriminated union encodes the RD-07 rule
+ * "a rejection requires feedback" so it lands in OpenAPI and in the
+ * `errors` array of the StandardSchemaValidationPipe response.
+ */
 export const evidenceReviewInputSchema = z
-  .object({
-    decision: z.enum(EVIDENCE_DECISIONS),
-    feedback: z
-      .string()
-      .trim()
-      .max(MAX_EVIDENCE_FEEDBACK_LENGTH)
-      .nullable()
-      .optional(),
-  })
-  .strict();
+  .discriminatedUnion('decision', [
+    z
+      .object({
+        decision: z.literal('APPROVED'),
+        feedback: z
+          .string()
+          .trim()
+          .max(MAX_EVIDENCE_FEEDBACK_LENGTH)
+          .nullable()
+          .optional(),
+      })
+      .strict(),
+    z
+      .object({
+        decision: z.literal('REJECTED'),
+        feedback: z.string().trim().min(1).max(MAX_EVIDENCE_FEEDBACK_LENGTH),
+      })
+      .strict(),
+  ]);
 
 export type EvidenceReviewInputDto = z.infer<typeof evidenceReviewInputSchema>;

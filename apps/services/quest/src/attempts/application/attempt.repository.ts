@@ -10,6 +10,7 @@ import type {
 
 export const ATTEMPT_REPOSITORY = Symbol('ATTEMPT_REPOSITORY');
 export const ACCEPT_IDEMPOTENCY_STORE = Symbol('ACCEPT_IDEMPOTENCY_STORE');
+export const REVIEW_IDEMPOTENCY_STORE = Symbol('REVIEW_IDEMPOTENCY_STORE');
 export const ATTEMPT_MISSION_READER = Symbol('ATTEMPT_MISSION_READER');
 
 export interface AttemptListQuery {
@@ -43,6 +44,11 @@ export interface AttemptRepository {
    * - writes `events` to the outbox;
    * - on creation, records `idempotency` for the attempt. A key already
    *   recorded keeps its first attempt.
+   * - when `evidenceReview` is set, records `reviewIdempotency` for it and
+   *   rejects a review already recorded for the same evidence.
+   * - rejects the save when the persisted attempt changed since it was
+   *   loaded (optimistic concurrency on `version`, ADR-06): the caller
+   *   reloads and retries.
    * Either everything is stored or nothing is. Creating a second attempt for
    * the same mission and explorer throws `AttemptAlreadyExistsError` (A-02).
    */
@@ -52,6 +58,7 @@ export interface AttemptRepository {
 export interface AttemptSaveOptions {
   readonly events?: readonly OutboxMessage[];
   readonly idempotency?: AcceptIdempotencyScope;
+  readonly reviewIdempotency?: ReviewIdempotencyScope;
   readonly evidenceReview?: EvidenceReview;
   readonly xpAward?: XpAward;
 }
@@ -65,6 +72,17 @@ export interface AcceptIdempotencyScope {
 /** Reads the keys `AttemptRepository.save` records with a new attempt. */
 export interface AcceptIdempotencyStore {
   findAttemptId(scope: AcceptIdempotencyScope): Promise<string | null>;
+}
+
+export interface ReviewIdempotencyScope {
+  readonly reviewerId: string;
+  readonly evidenceId: string;
+  readonly key: string;
+}
+
+/** Reads the keys `AttemptRepository.save` records with an evidence review. */
+export interface ReviewIdempotencyStore {
+  findAttemptId(scope: ReviewIdempotencyScope): Promise<string | null>;
 }
 
 /**

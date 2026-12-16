@@ -5,6 +5,7 @@ export type AttemptErrorCode =
   | 'FORBIDDEN_ATTEMPT_ACTION'
   | 'MISSION_UNAVAILABLE'
   | 'ATTEMPT_ALREADY_EXISTS'
+  | 'ATTEMPT_CONCURRENT_MODIFICATION'
   | 'ATTEMPT_EXPIRED'
   | 'INVALID_ATTEMPT_TRANSITION'
   | 'OBJECTIVE_NOT_FOUND'
@@ -65,6 +66,18 @@ export class AttemptAlreadyExistsError extends AttemptError {
   }
 }
 
+/**
+ * Raised when the persisted aggregate changed since it was loaded (ADR-06):
+ * the save is rejected and the client retries from a fresh read (RNF-07).
+ */
+export class AttemptConcurrentModificationError extends AttemptError {
+  readonly code = 'ATTEMPT_CONCURRENT_MODIFICATION' as const;
+
+  constructor(attemptId: string) {
+    super(`Attempt "${attemptId}" was modified concurrently; reload and retry`);
+  }
+}
+
 export class AttemptExpiredError extends AttemptError {
   readonly code = 'ATTEMPT_EXPIRED' as const;
 
@@ -110,8 +123,13 @@ export class EvidenceNotFoundError extends AttemptError {
 export class ForbiddenEvidenceVerificationError extends AttemptError {
   readonly code = 'FORBIDDEN_EVIDENCE_VERIFICATION' as const;
 
-  constructor(evidenceId: string) {
-    super(`Forbidden to verify evidence "${evidenceId}"`);
+  /** The id stays out when the check runs before any existence probing. */
+  constructor(evidenceId?: string) {
+    super(
+      evidenceId === undefined
+        ? 'Forbidden to verify this evidence'
+        : `Forbidden to verify evidence "${evidenceId}"`,
+    );
   }
 }
 
