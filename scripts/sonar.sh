@@ -135,20 +135,20 @@ api GET "/api/qualitygates/project_status?projectKey=$PROJECT_KEY" |
 # The CI server is gone after the job: print what to fix, not only the verdict.
 if [ "$passed" != true ]; then
   log "Security issues and hotspots"
-  api GET "/api/issues/search?componentKeys=$PROJECT_KEY&impactSoftwareQualities=SECURITY&issueStatuses=OPEN,CONFIRMED&ps=100" |
+  { api GET "/api/issues/search?componentKeys=$PROJECT_KEY&impactSoftwareQualities=SECURITY&issueStatuses=OPEN,CONFIRMED&ps=100" || echo '{"issues":[]}'; } |
     node -e '
       const { issues } = JSON.parse(require("fs").readFileSync(0, "utf8"));
       for (const i of issues)
         console.log(`  ${i.impacts.map((x) => x.severity).join("/")} ${i.component.split(":")[1]}:${i.line ?? "-"} [${i.rule}] ${i.message}`);
     '
-  api GET "/api/hotspots/search?projectKey=$PROJECT_KEY&ps=100" |
+  { api GET "/api/hotspots/search?project=$PROJECT_KEY&ps=100" || echo '{"hotspots":[]}'; } |
     node -e '
       const { hotspots } = JSON.parse(require("fs").readFileSync(0, "utf8"));
       for (const h of hotspots)
         console.log(`  hotspot ${h.vulnerabilityProbability} ${h.component.split(":")[1]}:${h.line ?? "-"} [${h.ruleKey}] ${h.message}`);
     '
   log "Most duplicated files"
-  api GET "/api/measures/component_tree?component=$PROJECT_KEY&metricKeys=duplicated_lines,duplicated_lines_density&qualifiers=FIL&s=metric&metricSort=duplicated_lines&asc=false&ps=15" |
+  { api GET "/api/measures/component_tree?component=$PROJECT_KEY&metricKeys=duplicated_lines,duplicated_lines_density&qualifiers=FIL&s=metric&metricSort=duplicated_lines&asc=false&ps=15" || echo '{"components":[]}'; } |
     node -e '
       const { components } = JSON.parse(require("fs").readFileSync(0, "utf8"));
       for (const c of components) {
