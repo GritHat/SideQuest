@@ -34,6 +34,7 @@ PACKAGES=(
   apps/services/notifications
   packages/contracts
   packages/messaging
+  packages/service-kit
 )
 
 log() { printf '\n==> %s\n' "$*"; }
