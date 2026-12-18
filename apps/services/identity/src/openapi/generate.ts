@@ -8,7 +8,7 @@ import { RequestMethod } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 
 const placeholders: Record<string, string> = {
-  DATABASE_URL: 'postgresql://openapi:openapi@localhost:5432/openapi',
+  DATABASE_URL: 'postgresql://localhost:5432/openapi',
   JWT_KEY_ID: 'openapi',
   JWT_ISSUER: 'openapi',
   JWT_AUDIENCE: 'openapi',

@@ -228,6 +228,9 @@ importers:
       '@types/supertest':
         specifier: ^7.0.0
         version: 7.2.1
+      '@vitest/coverage-v8':
+        specifier: ^4.1.12
+        version: 4.1.12(vitest@4.1.12)
       oxlint:
         specifier: ^1.58.0
         version: 1.95.0(oxlint-tsgolint@7.0.2009)
@@ -340,6 +343,9 @@ importers:
       '@types/supertest':
         specifier: ^7.2.1
         version: 7.2.1
+      '@vitest/coverage-v8':
+        specifier: ^4.1.12
+        version: 4.1.12(vitest@4.1.12)
       oxlint:
         specifier: ^1.58.0
         version: 1.95.0(oxlint-tsgolint@7.0.2009)
@@ -383,6 +389,9 @@ importers:
       '@types/node':
         specifier: ^24.0.0
         version: 24.19.4
+      '@vitest/coverage-v8':
+        specifier: ^4.1.12
+        version: 4.1.12(vitest@4.1.12)
       oxlint:
         specifier: ^1.58.0
         version: 1.95.0(oxlint-tsgolint@7.0.2009)
@@ -420,6 +429,9 @@ importers:
       '@types/node':
         specifier: ^24.0.0
         version: 24.19.4
+      '@vitest/coverage-v8':
+        specifier: ^4.1.12
+        version: 4.1.12(vitest@4.1.12)
       oxlint:
         specifier: ^1.58.0
         version: 1.95.0(oxlint-tsgolint@7.0.2009)

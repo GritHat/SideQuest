@@ -1,0 +1,25 @@
+# SonarQube for the quality gate (manifesto §7): static analysis of the whole monorepo.
+#
+#   scripts/sonar.sh        # starts this server, analyses the code and checks the gate
+#
+# Kept apart from infra/compose.yaml: it is not needed to run SideQuest, and it is heavy
+# (about 2 GB of RAM). The embedded database is enough for local and CI analyses, which
+# start from an empty server every time.
+services:
+  sonarqube:
+    image: sonarqube:26.12.0.136340-community
+    container_name: sidequest-sonarqube
+    environment:
+      # Elasticsearch's vm.max_map_count check fails on CI runners and many laptops.
+      SONAR_ES_BOOTSTRAP_CHECKS_DISABLE: 'true'
+    ports:
+      - '127.0.0.1:9000:9000'
+    volumes:
+      - sonarqube_data:/opt/sonarqube/data
+      - sonarqube_extensions:/opt/sonarqube/extensions
+      - sonarqube_logs:/opt/sonarqube/logs
+
+volumes:
+  sonarqube_data:
+  sonarqube_extensions:
+  sonarqube_logs:

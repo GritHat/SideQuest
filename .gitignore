@@ -5,6 +5,7 @@ node_modules/
 dist/
 build/
 coverage/
+coverage-integration/
 .nyc_output/
 .turbo/
 *.tsbuildinfo
@@ -58,3 +59,6 @@ apps/services/identity/keys/
 # OS files
 .DS_Store
 
+
+# SonarQube scanner
+.scannerwork/
