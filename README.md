@@ -9,11 +9,11 @@ Back-end del progetto SideQuest (consegna anticipata A.A. 2026/2027). Questo fil
 
 | Membro | Matricola | Email istituzionale |
 |--------|-----------|---------------------|
-| Ignazio Crocchiolo | `[matricola]` | `[matricola]@studenti.unina.it` |
-| Danilo Amalfitano | `[matricola]` | `[matricola]@studenti.unina.it` |
-| Federico Dellini | `[matricola]` | `[matricola]@studenti.unina.it` |
+| Ignazio Crocchiolo | N86005637 | `[matricola]@studenti.unina.it` |
+| Danilo Amalfitano | N86005524 | `[matricola]@studenti.unina.it` |
+| Federico Dellini | N86005726 | `[matricola]@studenti.unina.it` |
 
-> Le matricole e le email sono placeholder `[matricola]` perché non dichiarate nei file di configurazione del repository (lo SRS le usa come placeholder); nessun dato è inventato.
+> Le email sono placeholder `[matricola]` perché non dichiarate nei file di configurazione del repository; le matricole sono quelle reali fornite dal gruppo.
 
 - **Tipologia dichiarata:** **progetto integrato** (TECWEB + INGSW), percorso anticipato. Conforme alla traccia ufficiale e al manifesto architetturale (`docs/MANIFESTO.md`).
 
