@@ -5,6 +5,7 @@ node_modules/
 dist/
 build/
 coverage/
+coverage-integration/
 .nyc_output/
 .turbo/
 *.tsbuildinfo

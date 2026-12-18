@@ -5,7 +5,7 @@
 #
 # 1. starts SonarQube (infra/sonarqube/compose.yaml) and waits until it is up;
 # 2. creates the "SideQuest" quality gate on overall code (see GATE_CONDITIONS);
-# 3. runs the unit tests with coverage;
+# 3. runs the unit and integration tests with coverage;
 # 4. analyses the code with sonar-scanner (Docker) and fails if the gate fails.
 #
 # The server starts empty, so the default gate, which looks only at new code,
@@ -93,18 +93,28 @@ api POST /api/qualitygates/select \
   --data-urlencode "gateName=$GATE_NAME" \
   --data-urlencode "projectKey=$PROJECT_KEY" >/dev/null
 
-log "Unit tests with coverage"
-pnpm turbo run build --filter='./packages/*' >/dev/null
-for package in "${PACKAGES[@]}"; do
+log "Tests with coverage"
+# Unit tests, then integration tests (Testcontainers: PostgreSQL/PostGIS and NATS in
+# Docker), each into its own lcov report: SonarQube adds them up. Controllers and
+# repositories are covered only by the integration tests. SONAR_INTEGRATION=0 skips them.
+coverage() { # package vitest-config report-dir
+  local package=$1 config=$2 dir=$3
   (
     cd "$package"
-    rm -rf coverage
-    pnpm exec vitest run --coverage --coverage.reporter=lcov \
-      --coverage.include='src/**/*.ts' \
+    rm -rf "$dir"
+    pnpm exec vitest run --config "$config" --coverage --coverage.reporter=lcov \
+      --coverage.reportsDirectory="$dir" --coverage.include='src/**/*.ts' \
       --coverage.exclude='src/**/*.spec.ts' --coverage.exclude='src/generated/**'
     # Vitest writes paths relative to the package; the scanner reads them from the root.
-    sed -i "s|^SF:\([^/]\)|SF:$package/\1|" coverage/lcov.info
+    sed -i "s|^SF:\([^/]\)|SF:$package/\1|" "$dir/lcov.info"
   )
+}
+pnpm turbo run build --filter='./packages/*' >/dev/null
+for package in "${PACKAGES[@]}"; do
+  coverage "$package" vitest.config.ts coverage
+  if [ "${SONAR_INTEGRATION:-1}" != 0 ] && [ -f "$package/vitest.config.integration.ts" ]; then
+    coverage "$package" vitest.config.integration.ts coverage-integration
+  fi
 done
 
 log "Analysis"
