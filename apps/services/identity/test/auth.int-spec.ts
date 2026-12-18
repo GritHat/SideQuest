@@ -35,22 +35,27 @@ const PASSWORD = 'Abcdefgh12!x';
 let app: NestExpressApplication;
 /**
  * The in-memory mailbox, plus `nextSend()`: a promise that resolves once the transport has handled
- * the next mail (sent or failed). Some mails leave in the background (password reset), so the
- * tests wait for this signal instead of sleeping. Call it BEFORE the request that sends the mail.
+ * the next mail (sent or failed), or the next one with the given subject. Mails leave in the
+ * background (verification after register, password reset), so the tests wait for this signal
+ * instead of sleeping. Call it BEFORE the request that sends the mail.
  */
 class AwaitableMailbox extends InMemoryMailTransport {
-  readonly #waiters: Array<() => void> = [];
+  #waiters: Array<{ subject?: string; resolve: () => void }> = [];
   override async send(message: MailMessage) {
     try {
       return await super.send(message);
     } finally {
-      for (const resolve of this.#waiters.splice(0)) resolve();
+      const done = this.#waiters.filter((w) => w.subject === undefined || w.subject === message.subject);
+      this.#waiters = this.#waiters.filter((w) => !done.includes(w));
+      for (const w of done) w.resolve();
     }
   }
-  nextSend(): Promise<void> {
-    return new Promise((resolve) => this.#waiters.push(resolve));
+  nextSend(subject?: string): Promise<void> {
+    return new Promise((resolve) => this.#waiters.push({ subject, resolve }));
   }
 }
+const VERIFICATION_SUBJECT = 'Your SideQuest adventure starts here ✨';
+const RESET_SUBJECT = 'Reset your password';
 const mailbox = new AwaitableMailbox();
 const http = () => request(app.getHttpServer());
 
@@ -72,7 +77,10 @@ function newAccount() {
   return { username: `user_${id}`, email: `user_${id}@sidequest.test`, password: PASSWORD };
 }
 async function registerAndLogin(account = newAccount()) {
+  // Wait for the verification mail too: sent late, it would be taken for the next mail a test awaits.
+  const verification = mailbox.nextSend(VERIFICATION_SUBJECT);
   const registered = await http().post('/api/identity/register').send(account).expect(201);
+  await verification;
   const login = await http().post('/api/identity/login').send({ email: account.email, password: account.password }).expect(200);
   return { account, id: registered.body.id as string, login };
 }
@@ -499,10 +507,11 @@ describe('password reset', () => {
 
   /** Asks for a link and returns its token, waiting for the mail instead of sleeping. */
   async function requestResetToken(email: string) {
-    const sent = mailbox.nextSend();
+    const sent = mailbox.nextSend(RESET_SUBJECT);
     await forgot({ email }).expect(202);
     await sent;
-    return mailbox.assertSent({ to: email }).link(/reset-password/).searchParams.get('token') ?? '';
+    const mails = mailbox.filter({ to: email, subject: RESET_SUBJECT });
+    return mails[mails.length - 1].link(/reset-password/).searchParams.get('token') ?? '';
   }
 
   beforeEach(() => mailbox.clear());
@@ -512,12 +521,12 @@ describe('password reset', () => {
       const { account } = await registerAndLogin();
       mailbox.clear();
 
-      const sent = mailbox.nextSend();
+      const sent = mailbox.nextSend(RESET_SUBJECT);
       const res = await forgot({ email: account.email.toUpperCase() }).expect(202);
       expect(res.text).toBe('');
       await sent;
 
-      const link = mailbox.assertSent({ to: account.email }).link(/reset-password/);
+      const link = mailbox.assertSent({ to: account.email, subject: RESET_SUBJECT }).link(/reset-password/);
       expect(`${link.origin}${link.pathname}`).toBe('http://localhost:5173/reset-password');
       expect(link.searchParams.get('token')).toMatch(/^[A-Za-z0-9_-]{43}$/);
     });
