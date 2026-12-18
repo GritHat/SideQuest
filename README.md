@@ -1,6 +1,6 @@
 # SideQuest
 
-Back-end del progetto SideQuest (consegna anticipata A.A. 2026/2027). Questo file è la guida completa per il docente: identificativo del gruppo, architettura, tecnologie, requisiti realizzati, installazione, configurazione, avvio, database, credenziali di test, documentazione API e test automatici. La scheda sintetica di 1 pagina è in `scheda_progetto.pdf`.
+Back-end del progetto SideQuest (consegna anticipata A.A. 2026/2027). Questo file è la guida completa per il docente: identificativo del gruppo, architettura, tecnologie, requisiti realizzati, installazione, configurazione, avvio, database, credenziali di test, documentazione API e test automatici. La scheda sintetica di 1 pagina è in `scheda_progetto.pdf` (sorgente modificabile in `scheda_progetto.md`).
 
 ## Identificativo del gruppo, composizione e tipologia
 
