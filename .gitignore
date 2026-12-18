@@ -58,3 +58,6 @@ apps/services/identity/keys/
 # OS files
 .DS_Store
 
+
+# SonarQube scanner
+.scannerwork/

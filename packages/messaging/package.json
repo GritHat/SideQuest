@@ -31,6 +31,7 @@
     "@sidequest/tooling": "workspace:*",
     "@testcontainers/nats": "^12.2.2",
     "@types/node": "^24.0.0",
+    "@vitest/coverage-v8": "^4.1.12",
     "oxlint": "^1.58.0",
     "oxlint-tsgolint": "^7.0.2001",
     "prettier": "^3.4.2",
