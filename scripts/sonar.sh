@@ -68,6 +68,8 @@ if [ -z "${SONAR_ADMIN_PASSWORD:-}" ]; then
     echo "Cannot log in as admin/admin: set SONAR_ADMIN_PASSWORD for this server" >&2
     exit 1
   }
+  # In CI the server lives only for the job, but the password still stays out of the log.
+  [ -n "${GITHUB_ACTIONS:-}" ] && echo "::add-mask::$SONAR_ADMIN_PASSWORD"
   echo "admin password for this server: $SONAR_ADMIN_PASSWORD"
 fi
 AUTH="admin:$SONAR_ADMIN_PASSWORD"
@@ -117,6 +119,7 @@ docker run --rm --network host \
   -e SONAR_USER_HOME=/usr/src/.scannerwork/cache \
   -v "$PWD:/usr/src" \
   "$SCANNER_IMAGE" \
+  -Dsonar.working.directory=/usr/src/.scannerwork/work \
   -Dsonar.qualitygate.wait=true \
   -Dsonar.qualitygate.timeout=600 && passed=true || passed=false
 
