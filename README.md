@@ -9,11 +9,9 @@ Back-end del progetto SideQuest (consegna anticipata A.A. 2026/2027). Questo fil
 
 | Membro | Matricola | Email istituzionale |
 |--------|-----------|---------------------|
-| Ignazio Crocchiolo | N86005637 | `[matricola]@studenti.unina.it` |
-| Danilo Amalfitano | N86005524 | `[matricola]@studenti.unina.it` |
-| Federico Dellini | N86005726 | `[matricola]@studenti.unina.it` |
-
-> Le email sono placeholder `[matricola]` perché non dichiarate nei file di configurazione del repository; le matricole sono quelle reali fornite dal gruppo.
+| Ignazio Crocchiolo | `[matricola]` | `[matricola]@studenti.unina.it` |
+| Danilo Amalfitano | `[matricola]` | `[matricola]@studenti.unina.it` |
+| Federico Dellini | `[matricola]` | `[matricola]@studenti.unina.it` |
 
 - **Tipologia dichiarata:** **progetto integrato** (TECWEB + INGSW), percorso anticipato. Conforme alla traccia ufficiale e al manifesto architetturale (`docs/MANIFESTO.md`).
 
@@ -26,7 +24,7 @@ Monorepo con tre servizi back-end NestJS, ognuno con il proprio database Postgre
 │  identity   │   │    quest    │   │  notifications  │
 │  :3000      │   │  :3001      │   │  :3002          │
 │ auth, utenti│   │ missioni,   │   │ inbox, SSE,     │
-│ JWT ML-DSA │   │ tentativi   │   │ classifiche     │
+│ JWT ML-DSA  │   │ tentativi   │   │ classifiche     │
 └─────┬───────┘   └─────┬───────┘   └────────┬────────┘
       │                 │                    │
       │  PostgreSQL 17 + PostGIS 3.5 (5433)  │
@@ -45,21 +43,21 @@ Monorepo con tre servizi back-end NestJS, ognuno con il proprio database Postgre
 - **Runtime / linguaggio:** Node.js 24 LTS (`>= 24.7.0`, OpenSSL `>= 3.5` per il supporto nativo ML-DSA-44), TypeScript strict, ESM.
 - **Framework back-end:** NestJS 12 (adapter Express). Scelto per DI, moduli e decorator che tipizzano API e validazione.
 - **ORM:** Prisma 7.x con adapter `pg`, migrazioni versionate per servizio, accesso ai dati solo tramite repository.
-- **Database / estensioni:** PostgreSQL 17 + PostGIS 3.5 (immagine `postgis/postgis:17-3.5-alpine`), un database e un utente per servizio. PostGIS per la geo-localizzazione delle missioni (R19–R20).
+- **Database / estensioni:** PostgreSQL 17 + PostGIS 3.5 (immagine `postgis/postgis:17-3.5-alpine`), un database e un utente per servizio. PostGIS per la posizione e la zona approssimativa delle missioni (R02/R03).
 - **Validazione:** Zod 4.x con `StandardSchemaValidationPipe` globale (nessun DTO scritto a mano).
 - **Autenticazione:** JWT **ML-DSA-44** (FIPS 204, crittografia post-quantum), TTL 10 minuti, cookie `HttpOnly`/`SameSite=Strict`/`Secure` in produzione, chiave pubblica su `/.well-known/jwks.json`. Scelta non vista a lezione: motivata dalla traccia INGSW (sicurezza post-quantum).
 - **Messaggistica:** NATS JetStream (`nats:2.11-alpine`) con outbox/inbox idempotente.
 - **Documentazione API:** OpenAPI 3.1 generata con `@nestjs/swagger` dagli schemi Zod.
 - **Container:** Docker Compose per PostgreSQL/PostGIS e NATS.
-- **Test:** Vitest + Supertest + Testcontainers (Postgres/PostGIS e NATS reali) per l'integrazione; Playwright per l'E2E.
+- **Test:** Vitest + Supertest + Testcontainers (Postgres/PostGIS e NATS reali) per l'integrazione.
 - **Monorepo:** pnpm workspaces + Turborepo.
 
 ## Funzionalità / requisiti già realizzati in questa consegna
 
-- **Nucleo comune obbligatorio R01–R06:** registrazione, login/logout, profilo, profile/ruoli, missioni e tentativi, inbox notifiche (implementati nei tre servizi).
-- **Pacchetto D (R16–R18):** classifiche, badge e traguardi, statistiche personali (modulo Engagement in `notifications`).
-- **Pacchetto E (R19–R21):** percorsi di missioni, missioni vicine (PostGIS), arricchimento tramite API esterna (in `quest`).
-- **Stato:** nucleo comune e pacchetti D/E implementati nel back-end preliminare; i flussi sono dimostrabili in locale senza servizi esterni (RNF-13).
+- **Nucleo comune obbligatorio:** R01 (registrazione/login/profilo), R02 (creazione/pubblicazione missioni), R03 (anteprima e catalogo), R04 (accettazione missione segreta), R06 (inbox notifiche + SSE) sono completi. R05 è **parziale**: ci sono il completamento degli obiettivi e la verifica delle prove, ma non il caricamento delle prove.
+- **Pacchetto D:** R16 (classifiche) è completo; R17 (badge e traguardi) e R18 (statistiche personali) non sono ancora iniziati.
+- **Pacchetto E:** R19 (percorsi), R20 (missioni vicine) e R21 (arricchimento API esterna) non sono ancora iniziati.
+- **Stato:** back-end preliminare con nucleo comune e R16 funzionanti; i requisiti restanti sono pianificati per la consegna finale. I flussi sono dimostrabili in locale senza servizi esterni (RNF-13).
 
 ## Prerequisiti (software e versioni minime)
 
@@ -118,7 +116,7 @@ pnpm start:dev
 
 ## Provider AI / API esterne
 
-Nessun provider AI o API esterna è usato nel codice di questa consegna: non ci sono variabili d'ambiente per chiavi o modelli, né fallback o gestione di `429`/timeout. Tutti i flussi principali sono dimostrabili in locale senza servizi esterni (RNF-13): le email di verifica/reset sono scritte nel log (`SMTP_URL` vuoto), la posizione è scelta su mappa, le prove sono simulate.
+Nessun provider AI o API esterna è usato nel codice di questa consegna: non ci sono variabili d'ambiente per chiavi o modelli, né fallback o gestione di `429`/timeout. Tutti i flussi principali sono dimostrabili in locale senza servizi esterni (RNF-13): le email di verifica/reset sono scritte nel log (`SMTP_URL` vuoto) e la posizione è scelta su mappa.
 
 ## Configurazione database (schema, migrazioni, seed)
 
@@ -138,23 +136,25 @@ Tutti gli account del seed usano la password `Password123!` (solo per demo local
 
 ## Documentazione delle API
 
-- **Swagger UI (sviluppo):** per ogni servizio su `<prefisso>/docs` (vedi tabella porte/URL sopra).
-- **Spec OpenAPI:** generata con `pnpm openapi:generate` (nel servizio `identity`), salvata in `packages/contracts`.
+- **Swagger UI (sviluppo):** per ogni servizio su `<prefisso>/docs` (vedi tabella porte/URL sopra). È attivo solo con `NODE_ENV=development` (il `.env.example` lo imposta già); con altri valori `/docs` risponde 404.
+- **Spec OpenAPI:** ogni servizio genera il proprio `openapi.json` nella sua cartella con `pnpm openapi:generate` (es. `apps/services/identity/openapi.json`). In `packages/contracts` ci sono solo gli eventi di messaggistica.
 - **Endpoint principali** (elenco sintetico; i path completi includono il prefisso del servizio):
 
 | Metodo | Path | Scopo | Requisito | Auth / ruolo |
 |--------|------|-------|-----------|--------------|
-| `GET` | `/health` | Healthcheck | – | Nessuno |
+| `GET` | `/api/<servizio>/health` | Healthcheck | – | Nessuno |
 | `POST` | `/api/identity/register` | Registrazione | R01 | Nessuno |
 | `POST` | `/api/identity/login` | Login (cookie) | R01 | Nessuno |
 | `POST` | `/api/identity/logout` | Logout | R01 | Nessuno |
 | `GET` | `/api/identity/me` | Profilo autenticato | R01 | JWT |
 | `POST` | `/api/quests/missions` | Creazione bozza missione | R02 | JWT |
 | `POST` | `/api/quests/missions/:id/publish` | Pubblicazione | R02 | JWT (autore) |
+| `GET` | `/api/quests/missions` | Catalogo con filtri | R03 | Nessuno |
 | `GET` | `/api/quests/missions/:id` | Anteprima pubblicata | R03 | Nessuno |
 | `POST` | `/api/quests/missions/:missionId/accept` | Accettazione missione segreta | R04 | JWT |
+| `GET` | `/api/quests/attempts/me` | Tentativi utente | R04 | JWT |
 | `POST` | `/api/quests/attempts/:attemptId/objectives/:objectiveId/complete` | Completamento obiettivo | R05 | JWT |
-| `GET` | `/api/quests/attempts/me` | Tentativi utente | R05 | JWT |
+| `POST` | `/api/quests/attempts/:attemptId/evidence/:evidenceId/review` | Verifica prova | R05 | JWT |
 | `GET` | `/api/notifications/inbox` | Inbox persistente | R06 | JWT |
 | `GET` | `/api/notifications/inbox/stream` | Notifiche SSE | R06 | JWT |
 | `GET` | `/api/notifications/leaderboards` | Classifica | R16 | Nessuno |
@@ -162,16 +162,16 @@ Tutti gli account del seed usano la password `Password123!` (solo per demo local
 
 ## Test automatici
 
-Da ciascuna cartella di servizio o dalla radice:
+Dalla cartella di ogni servizio:
 
 ```bash
-pnpm typecheck          # tsc --noEmit (tutti i servizi)
+pnpm typecheck          # tsc --noEmit
 pnpm lint               # oxlint type-aware
 pnpm test               # unit test (senza database)
-pnpm test:integration   # API e store su PostgreSQL reale (Testcontainers, richiede Docker)
+pnpm test:integration   # API e store su PostgreSQL reale (Testcontainers, richiede Docker) oppure TEST_DATABASE_URL
 ```
 
-Dalla radice: `pnpm turbo run build`, `pnpm turbo run typecheck`, `pnpm turbo run lint`, `pnpm turbo run test`.
+`pnpm test:integration` va lanciato dentro la cartella di ogni servizio (non esiste dalla radice) e richiede Docker (Testcontainers) oppure `TEST_DATABASE_URL`. Dalla radice: `pnpm turbo run build`, `pnpm turbo run typecheck`, `pnpm turbo run lint`, `pnpm turbo run test`.
 
 ## Zero segreti reali
 
