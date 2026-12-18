@@ -173,6 +173,18 @@ pnpm test:integration   # API e store su PostgreSQL reale (Testcontainers, richi
 
 `pnpm test:integration` va lanciato dentro la cartella di ogni servizio (non esiste dalla radice) e richiede Docker (Testcontainers) oppure `TEST_DATABASE_URL`. Dalla radice: `pnpm turbo run build`, `pnpm turbo run typecheck`, `pnpm turbo run lint`, `pnpm turbo run test`.
 
+### Analisi statica e quality gate (SonarQube)
+
+Dalla radice, con Docker attivo: `scripts/sonar.sh`. Lo script avvia SonarQube Community in Docker (`infra/sonarqube/compose.yaml`, `http://localhost:9000`) e lancia test unitari e di integrazione con copertura. Poi analizza il codice con `sonar-scanner` (anch'esso in Docker) e termina con errore se il quality gate "SideQuest" fallisce. Il gate valuta tutto il codice, non solo quello nuovo:
+
+| Condizione | Soglia |
+|---|---|
+| Rating sicurezza, affidabilità, manutenibilità | A |
+| Copertura (unit + integrazione) | ≥ 60% |
+| Righe duplicate | ≤ 3% |
+
+La stessa analisi gira in CI (job `sonarqube`). Con `SONAR_INTEGRATION=0` lo script salta i test di integrazione: è più veloce, ma la copertura risulta più bassa. Per spegnere il server: `docker compose -f infra/sonarqube/compose.yaml down -v`.
+
 ## Zero segreti reali
 
 Tutti gli esempi, i comandi e i `.env.example` contengono solo placeholder: nessuna credenziale o API key reale. La password dei seed (`Password123!`) è fittizia e dichiarata come tale; le chiavi ML-DSA-44 sono generate localmente da `pnpm keys:generate` e restano git-ignored.
