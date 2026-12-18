@@ -15,20 +15,29 @@ export interface ProblemDetails {
   detail?: string;
   instance?: string;
   errors?: { path: string; message: string }[];
+  /** RFC 9457 extension members, e.g. the existing attemptId on a 409. */
+  [extension: string]: unknown;
 }
 
 /**
  * Writes every HTTP error as RFC 9457 `application/problem+json` (manifesto §6).
  * Unexpected errors become a generic 500: their details are logged, never sent.
+ * A service that throws domain errors extends it and overrides {@link toHttp}.
  */
 @Catch()
 export class ProblemDetailsFilter implements ExceptionFilter {
-  private readonly logger = new Logger(ProblemDetailsFilter.name);
+  private readonly logger = new Logger('ProblemDetailsFilter');
 
-  catch(exception: unknown, host: ArgumentsHost): void {
+  /** Maps what was thrown to an HttpException; anything else becomes a 500. */
+  protected toHttp(thrown: unknown): unknown {
+    return thrown;
+  }
+
+  catch(thrown: unknown, host: ArgumentsHost): void {
     if (host.getType() !== 'http') {
-      throw exception;
+      throw thrown;
     }
+    const exception = this.toHttp(thrown);
     const response = host.switchToHttp().getResponse<Response>();
     const request = host.switchToHttp().getRequest<Request>();
 
@@ -53,20 +62,19 @@ export class ProblemDetailsFilter implements ExceptionFilter {
   }
 }
 
-function describe(
-  body: string | object,
-): Pick<ProblemDetails, 'detail' | 'errors'> {
+function describe(body: string | object): Partial<ProblemDetails> {
   if (typeof body === 'string') {
     return { detail: body };
   }
-  const { message, errors } = body as {
+  const { message, errors, extensions } = body as {
     message?: unknown;
     errors?: ProblemDetails['errors'];
+    extensions?: Record<string, unknown>;
   };
   const detail = Array.isArray(message)
     ? message.join('; ')
     : typeof message === 'string'
       ? message
       : undefined;
-  return { detail, ...(errors ? { errors } : {}) };
+  return { ...extensions, detail, ...(errors ? { errors } : {}) };
 }

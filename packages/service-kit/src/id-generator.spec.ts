@@ -17,11 +17,11 @@ describe('UuidV7Generator', () => {
 
 describe('FakeIdGenerator', () => {
   it('returns predefined IDs in order, tracks generatedCount, and throws when exhausted', () => {
-    const generator = new FakeIdGenerator(['quest-1', 'quest-2']);
+    const generator = new FakeIdGenerator(['id-1', 'id-2']);
     expect(generator.generatedCount).toBe(0);
 
-    expect(generator.next()).toBe('quest-1');
-    expect(generator.next()).toBe('quest-2');
+    expect(generator.next()).toBe('id-1');
+    expect(generator.next()).toBe('id-2');
     expect(generator.generatedCount).toBe(2);
 
     expect(() => generator.next()).toThrow('FakeIdGenerator exhausted');

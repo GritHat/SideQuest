@@ -1,6 +1,6 @@
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 
-import { CLOCK, type Clock } from '../common/clock.js';
+import { CLOCK, type Clock } from '@sidequest/service-kit';
 import type { NotificationPage } from './notification.js';
 import {
   type NotificationView,

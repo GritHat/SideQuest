@@ -1,4 +1,4 @@
-import { UuidV7Generator } from '../src/common/id-generator.js';
+import { UuidV7Generator } from '@sidequest/service-kit';
 import { PrismaInbox } from '../src/inbox/prisma-inbox.js';
 import { createPrisma } from './prisma.js';
 

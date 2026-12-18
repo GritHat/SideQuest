@@ -5,9 +5,13 @@ import { APP_FILTER, APP_GUARD } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 
 import { JwtAuth } from './auth/jwt-auth.provider.js';
-import { CLOCK, SystemClock } from './common/clock.js';
-import { ID_GENERATOR, UuidV7Generator } from './common/id-generator.js';
-import { ProblemDetailsFilter } from './common/problem-details.filter.js';
+import {
+  CLOCK,
+  SystemClock,
+  ID_GENERATOR,
+  UuidV7Generator,
+  ProblemDetailsFilter,
+} from '@sidequest/service-kit';
 import { envSchema } from './config/env.schema.js';
 import { EventConsumerService } from './events/event-consumer.service.js';
 import { EventNotificationHandler } from './events/event-notification.handler.js';

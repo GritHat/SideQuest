@@ -58,6 +58,9 @@ importers:
       '@sidequest/messaging':
         specifier: workspace:*
         version: link:../../../packages/messaging
+      '@sidequest/service-kit':
+        specifier: workspace:*
+        version: link:../../../packages/service-kit
       argon2:
         specifier: ^0.45.2
         version: 0.45.2
@@ -176,6 +179,9 @@ importers:
       '@sidequest/messaging':
         specifier: workspace:*
         version: link:../../../packages/messaging
+      '@sidequest/service-kit':
+        specifier: workspace:*
+        version: link:../../../packages/service-kit
       dotenv:
         specifier: ^18.0.10
         version: 18.0.10
@@ -285,6 +291,9 @@ importers:
       '@sidequest/messaging':
         specifier: workspace:*
         version: link:../../../packages/messaging
+      '@sidequest/service-kit':
+        specifier: workspace:*
+        version: link:../../../packages/service-kit
       dotenv:
         specifier: ^18.0.10
         version: 18.0.10
@@ -420,6 +429,67 @@ importers:
       prettier:
         specifier: ^3.4.2
         version: 3.10.1
+      typescript:
+        specifier: ^6.0.2
+        version: 6.0.3
+      vitest:
+        specifier: ^4.1.2
+        version: 4.1.12(@types/node@24.19.4)(@vitest/coverage-v8@4.1.12)(vite@8.4.0(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
+
+  packages/service-kit:
+    dependencies:
+      '@sidequest/messaging':
+        specifier: workspace:*
+        version: link:../messaging
+      uuid:
+        specifier: ^14.0.3
+        version: 14.0.3
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@nestjs/authentication':
+        specifier: ^0.1.8
+        version: 0.1.8(patch_hash=362609974cc23e1e244757c280b5876d3488966bc721d7b8407681e37c65d573)(@nestjs/common@12.6.3(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@12.6.3)(reflect-metadata@0.2.2)(rxjs@7.8.2)
+      '@nestjs/common':
+        specifier: ^12.0.1
+        version: 12.6.3(reflect-metadata@0.2.2)(rxjs@7.8.2)
+      '@nestjs/config':
+        specifier: ^12.1.0
+        version: 12.1.1(@nestjs/common@12.6.3(reflect-metadata@0.2.2)(rxjs@7.8.2))(rxjs@7.8.2)
+      '@nestjs/core':
+        specifier: ^12.0.1
+        version: 12.6.3(@nestjs/common@12.6.3(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/platform-express@12.6.3)(reflect-metadata@0.2.2)(rxjs@7.8.2)
+      '@nestjs/platform-express':
+        specifier: ^12.0.1
+        version: 12.6.3(@nestjs/common@12.6.3(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@12.6.3)(rxjs@7.8.2)
+      '@sidequest/tooling':
+        specifier: workspace:*
+        version: link:../tooling
+      '@types/express':
+        specifier: ^5.0.0
+        version: 5.0.6
+      '@types/node':
+        specifier: ^24.0.0
+        version: 24.19.4
+      '@vitest/coverage-v8':
+        specifier: ^4.1.12
+        version: 4.1.12(vitest@4.1.12)
+      oxlint:
+        specifier: ^1.58.0
+        version: 1.95.0(oxlint-tsgolint@7.0.2009)
+      oxlint-tsgolint:
+        specifier: ^7.0.2001
+        version: 7.0.2009
+      prettier:
+        specifier: ^3.4.2
+        version: 3.10.1
+      reflect-metadata:
+        specifier: ^0.2.2
+        version: 0.2.2
+      rxjs:
+        specifier: ^7.8.1
+        version: 7.8.2
       typescript:
         specifier: ^6.0.2
         version: 6.0.3

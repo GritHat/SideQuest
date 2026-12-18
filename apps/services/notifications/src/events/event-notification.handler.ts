@@ -1,8 +1,12 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { type EventEnvelope, InvalidEventError } from '@sidequest/messaging';
 
-import { CLOCK, type Clock } from '../common/clock.js';
-import { ID_GENERATOR, type IdGenerator } from '../common/id-generator.js';
+import {
+  CLOCK,
+  type Clock,
+  ID_GENERATOR,
+  type IdGenerator,
+} from '@sidequest/service-kit';
 import { PrismaInbox } from '../inbox/prisma-inbox.js';
 import { PrismaXpLedgerRepository } from '../leaderboards/prisma-xp-ledger.repository.js';
 import {

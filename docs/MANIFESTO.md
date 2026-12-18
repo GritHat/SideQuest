@@ -142,11 +142,12 @@ Gate di CI per il merge: typecheck, lint, unit, integrazione, diff OpenAPI, E2E 
 
 ```
 apps/web · apps/services/{identity,quest,notifications}
-packages/{contracts,api-client,messaging,tooling}
+packages/{contracts,api-client,messaging,service-kit,tooling}
 infra/{compose.yaml,caddy/} · tests/e2e · docs/{adr,requirements,architecture,testing,ux,delivery}
 ```
 
 - `packages/messaging` contiene **solo** infrastruttura di protocollo (busta degli eventi, relay outbox, consumer inbox). Nessuna logica di dominio.
+- `packages/service-kit` contiene l'infrastruttura NestJS comune ai servizi (clock, id, pipeline HTTP, errori RFC 9457, verifica JWT, relay outbox). Nessuna logica di dominio.
 - **Branch (ADR-19):** `main` (protetto, solo checkpoint) ← `development` (protetto, integrazione) ← `feature/*`, `fix/*`, `docs/*`. **Merge commit** sia verso `development` sia verso `main`; squash e rebase sono disabilitati. I branch di lavoro restano attivi dopo il merge finché il requisito è aperto, non si riscrivono (niente rebase né force push) e si riallineano con `git merge origin/development`. Ogni commit segue Conventional Commits. `development` entra in `main` solo ai checkpoint e quando sono raggiunti i quality goal, con un tag per ogni checkpoint. Le regole operative sono nella *Guida Git e GitHub*.
 - **PR:** al massimo circa 400 righe escluse quelle generate; requisito Rxx nel titolo o nella descrizione; Definition of Done del documento §7.4.
 - **Avvio:** `docker compose up` avvia tutto, migrazioni e seed compresi. Account demo: `admin`, `moderator`, `author`, `explorer`.

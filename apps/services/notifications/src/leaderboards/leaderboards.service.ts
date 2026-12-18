@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 
-import { CLOCK, type Clock } from '../common/clock.js';
+import { CLOCK, type Clock } from '@sidequest/service-kit';
 import {
   LEADERBOARD_TOP_LIMIT,
   type LeaderboardQuery,
