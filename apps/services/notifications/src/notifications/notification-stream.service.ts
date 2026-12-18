@@ -1,7 +1,7 @@
 import { Inject, Injectable, type MessageEvent } from '@nestjs/common';
 import { Observable } from 'rxjs';
 
-import { CLOCK, type Clock } from '../common/clock.js';
+import { CLOCK, type Clock } from '@sidequest/service-kit';
 import { MAX_PAGE_SIZE, type Notification } from './notification.js';
 import { NotificationHub } from './notification-hub.js';
 import { NotificationViews } from './notification-views.js';

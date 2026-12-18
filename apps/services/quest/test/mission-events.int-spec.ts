@@ -11,8 +11,7 @@ import {
 } from '@sidequest/messaging';
 import { inject } from 'vitest';
 
-import { FakeClock } from '../src/common/clock.js';
-import { UuidV7Generator } from '../src/common/id-generator.js';
+import { FakeClock, UuidV7Generator } from '@sidequest/service-kit';
 import { outboxMessage } from '../src/events/outbox-message.js';
 import { PrismaOutboxStore } from '../src/events/prisma-outbox.store.js';
 import { MissionsService } from '../src/missions/application/missions.service.js';

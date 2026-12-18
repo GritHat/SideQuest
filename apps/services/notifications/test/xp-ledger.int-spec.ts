@@ -1,7 +1,6 @@
 import type { EventEnvelope } from '@sidequest/messaging';
 
-import { FakeClock } from '../src/common/clock.js';
-import { UuidV7Generator } from '../src/common/id-generator.js';
+import { FakeClock, UuidV7Generator } from '@sidequest/service-kit';
 import { EventNotificationHandler } from '../src/events/event-notification.handler.js';
 import { PrismaInbox } from '../src/inbox/prisma-inbox.js';
 import { PrismaXpLedgerRepository } from '../src/leaderboards/prisma-xp-ledger.repository.js';

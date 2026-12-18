@@ -1,6 +1,10 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { CLOCK, type Clock } from '../../common/clock.js';
-import { ID_GENERATOR, type IdGenerator } from '../../common/id-generator.js';
+import {
+  CLOCK,
+  type Clock,
+  ID_GENERATOR,
+  type IdGenerator,
+} from '@sidequest/service-kit';
 import type { Mission } from '../../missions/domain/mission.js';
 import {
   AttemptAlreadyExistsError,

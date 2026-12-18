@@ -1,5 +1,4 @@
-import { FakeClock } from '../../common/clock.js';
-import { FakeIdGenerator } from '../../common/id-generator.js';
+import { FakeClock, FakeIdGenerator } from '@sidequest/service-kit';
 import {
   createDraftMission,
   publishMission,
@@ -40,7 +39,10 @@ const FIXED_OFFSET = () => ({ bearingRad: Math.PI / 3, distanceMeters: 120 });
 function createFixture() {
   const idempotency = new InMemoryAcceptIdempotencyStore();
   const reviewIdempotency = new InMemoryReviewIdempotencyStore();
-  const attempts = new InMemoryAttemptRepository(idempotency, reviewIdempotency);
+  const attempts = new InMemoryAttemptRepository(
+    idempotency,
+    reviewIdempotency,
+  );
   const missions = new InMemoryAttemptMissionReader();
   const clock = new FakeClock('2026-12-07T10:00:00.000Z');
   const ids = new FakeIdGenerator([
@@ -627,7 +629,11 @@ describe('AttemptsService (R04, UC-04.1 – UC-04.3, RNF-07)', () => {
       status: 'IN_REVIEW' as const,
       objectivesProgress: current.objectivesProgress.map((progress, index) =>
         index === 0
-          ? { ...progress, status: 'COMPLETED' as const, completedAt: clock.now() }
+          ? {
+              ...progress,
+              status: 'COMPLETED' as const,
+              completedAt: clock.now(),
+            }
           : { ...progress, status: 'SUBMITTED' as const, completedAt: null },
       ),
     };
@@ -863,9 +869,7 @@ describe('AttemptsService (R04, UC-04.1 – UC-04.3, RNF-07)', () => {
     );
     expect(last.status).toBe('SUCCEEDED');
     expect(attempts.xpAwards.size).toBe(1);
-    expect([...attempts.xpAwards.values()][0]?.xp).toBe(
-      last.mission.xp,
-    );
+    expect([...attempts.xpAwards.values()][0]?.xp).toBe(last.mission.xp);
     expect(
       attempts.events.filter(
         (event) => event.definition.type === 'quest.attempt.finished.v1',

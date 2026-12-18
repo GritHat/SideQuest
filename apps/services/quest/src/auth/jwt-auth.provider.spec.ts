@@ -11,7 +11,7 @@ import {
 } from '@nestjs/authentication';
 
 import { APP_OPTIONS, configureApp } from '../app.setup.js';
-import { type AuthUser, readCookie } from './jwt-auth.provider.js';
+import type { AuthUser } from './jwt-auth.provider.js';
 
 const ISSUER = 'sidequest-identity-test';
 const AUDIENCE = 'sidequest-api-test';
@@ -42,20 +42,6 @@ function toPublicJwk(publicKey: KeyObject, kid: string) {
     alg: 'ML-DSA-44',
   };
 }
-
-describe('readCookie', () => {
-  it('extracts and URI-decodes the named cookie among multiple cookies', () => {
-    expect(
-      readCookie('other=1; sq_access=tok%2Een; flag=true', 'sq_access'),
-    ).toBe('tok.en');
-  });
-
-  it('returns undefined when absent or malformed without throwing', () => {
-    expect(readCookie(undefined, 'sq_access')).toBeUndefined();
-    expect(readCookie('other=1', 'sq_access')).toBeUndefined();
-    expect(readCookie('sq_access=%E0%A4%A', 'sq_access')).toBeUndefined();
-  });
-});
 
 describe('JwtAuth (ML-DSA-44 JWKS verification & global guard)', () => {
   let jwksServer: Server;

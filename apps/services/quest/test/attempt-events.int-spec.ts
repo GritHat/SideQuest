@@ -10,7 +10,7 @@ import { createAttempt } from '../src/attempts/domain/attempt.lifecycle.js';
 import { PrismaAcceptIdempotencyStore } from '../src/attempts/infrastructure/prisma-accept-idempotency.store.js';
 import { PrismaReviewIdempotencyStore } from '../src/attempts/infrastructure/prisma-review-idempotency.store.js';
 import { PrismaAttemptRepository } from '../src/attempts/infrastructure/prisma-attempt.repository.js';
-import { UuidV7Generator } from '../src/common/id-generator.js';
+import { UuidV7Generator } from '@sidequest/service-kit';
 import { outboxMessage } from '../src/events/outbox-message.js';
 import type { Mission } from '../src/missions/domain/mission.js';
 import {

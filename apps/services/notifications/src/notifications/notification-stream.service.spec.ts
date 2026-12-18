@@ -1,7 +1,7 @@
 import type { MessageEvent } from '@nestjs/common';
 import { firstValueFrom, type Subscription, toArray, take } from 'rxjs';
 
-import { FakeClock } from '../common/clock.js';
+import { FakeClock } from '@sidequest/service-kit';
 import type { Notification } from './notification.js';
 import { NotificationHub } from './notification-hub.js';
 import {

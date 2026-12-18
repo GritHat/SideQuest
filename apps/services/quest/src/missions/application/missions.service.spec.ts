@@ -1,5 +1,4 @@
-import { FakeClock } from '../../common/clock.js';
-import { FakeIdGenerator } from '../../common/id-generator.js';
+import { FakeClock, FakeIdGenerator } from '@sidequest/service-kit';
 import {
   ForbiddenMissionActionError,
   InvalidMissionTransitionError,

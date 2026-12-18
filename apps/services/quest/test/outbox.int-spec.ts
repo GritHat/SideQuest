@@ -1,7 +1,7 @@
 import type { ConfigService } from '@nestjs/config';
 import { inject } from 'vitest';
 
-import { UuidV7Generator } from '../src/common/id-generator.js';
+import { UuidV7Generator } from '@sidequest/service-kit';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 
 describe('OutboxEvent persistence', () => {

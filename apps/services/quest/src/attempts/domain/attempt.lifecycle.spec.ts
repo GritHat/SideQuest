@@ -1,4 +1,4 @@
-import { FakeClock } from '../../common/clock.js';
+import { FakeClock } from '@sidequest/service-kit';
 import type { Mission } from '../../missions/domain/mission.js';
 import {
   createDraftMission,
@@ -685,7 +685,10 @@ describe('Evidence verification boundaries (UC-05.3, RD-07, RD-08, RD-09, A-03, 
     };
   }
 
-  function evidenceFor(attempt: Attempt, objectiveId: string): EvidenceSubmission {
+  function evidenceFor(
+    attempt: Attempt,
+    objectiveId: string,
+  ): EvidenceSubmission {
     return {
       id: 'evidence-1',
       attemptId: attempt.id,
@@ -798,11 +801,10 @@ describe('Evidence verification boundaries (UC-05.3, RD-07, RD-08, RD-09, A-03, 
     const mission = makePublishedMission({ durationMinutes: 10 });
 
     const justInTime = new FakeClock(BASE_TIME);
-    const activeAttempt = inReviewAttempt(
-      mission,
-      justInTime,
-      ['COMPLETED', 'SUBMITTED'],
-    );
+    const activeAttempt = inReviewAttempt(mission, justInTime, [
+      'COMPLETED',
+      'SUBMITTED',
+    ]);
     const inTime = verifyEvidence(
       activeAttempt,
       mission,
@@ -818,11 +820,10 @@ describe('Evidence verification boundaries (UC-05.3, RD-07, RD-08, RD-09, A-03, 
     expect(inTime.attempt.status).toBe('IN_PROGRESS');
 
     const atDeadline = new FakeClock(BASE_TIME);
-    const expiringAttempt = inReviewAttempt(
-      mission,
-      atDeadline,
-      ['COMPLETED', 'SUBMITTED'],
-    );
+    const expiringAttempt = inReviewAttempt(mission, atDeadline, [
+      'COMPLETED',
+      'SUBMITTED',
+    ]);
     const expired = verifyEvidence(
       expiringAttempt,
       mission,
@@ -836,9 +837,7 @@ describe('Evidence verification boundaries (UC-05.3, RD-07, RD-08, RD-09, A-03, 
       new Date(atDeadline.now().getTime() + 10 * 60_000),
     );
     expect(expired.attempt.status).toBe('EXPIRED');
-    expect(expired.attempt.finishedAt).toEqual(
-      expiringAttempt.deadline,
-    );
+    expect(expired.attempt.finishedAt).toEqual(expiringAttempt.deadline);
   });
 
   it('rejects evidence on an ORDINARY mission without deadline and stays IN_PROGRESS', () => {
@@ -869,7 +868,10 @@ describe('Evidence verification boundaries (UC-05.3, RD-07, RD-08, RD-09, A-03, 
     const clock = new FakeClock(BASE_TIME);
     const published = makePublishedMission();
     // The attempt starts while the mission is published; the state changes later.
-    const attempt = inReviewAttempt(published, clock, ['COMPLETED', 'SUBMITTED']);
+    const attempt = inReviewAttempt(published, clock, [
+      'COMPLETED',
+      'SUBMITTED',
+    ]);
     const withdrawn = withdrawMission(published, AUTHOR_ID, clock.now());
     const approved = verifyEvidence(
       attempt,
@@ -891,11 +893,10 @@ describe('Evidence verification boundaries (UC-05.3, RD-07, RD-08, RD-09, A-03, 
       'Duplicate of another mission',
       clock.now(),
     );
-    const invalidatedAttempt = inReviewAttempt(
-      published,
-      clock,
-      ['COMPLETED', 'SUBMITTED'],
-    );
+    const invalidatedAttempt = inReviewAttempt(published, clock, [
+      'COMPLETED',
+      'SUBMITTED',
+    ]);
     expect(() =>
       verifyEvidence(
         invalidatedAttempt,

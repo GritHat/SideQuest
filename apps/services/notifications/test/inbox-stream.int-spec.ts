@@ -4,7 +4,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { inject } from 'vitest';
 
 import { APP_OPTIONS, configureApp } from '../src/app.setup.js';
-import { UuidV7Generator } from '../src/common/id-generator.js';
+import { UuidV7Generator } from '@sidequest/service-kit';
 import { PrismaInbox } from '../src/inbox/prisma-inbox.js';
 import type { NewNotification } from '../src/notifications/notification.js';
 import { NotificationHub } from '../src/notifications/notification-hub.js';
