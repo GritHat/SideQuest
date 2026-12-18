@@ -1,11 +1,10 @@
-import { type ExecutionContext, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { AuthenticationRegistry, type JwtClaims } from '@nestjs/authentication';
 import {
-  AuthenticationRegistry,
-  JwtBearerProvider,
-  type JwtClaims,
-} from '@nestjs/authentication';
-import type { Request } from 'express';
+  CookieJwtBearerProvider,
+  identityTokenOptions,
+} from '@sidequest/service-kit';
 import { z } from 'zod';
 import {
   ACTOR_ROLES,
@@ -33,30 +32,10 @@ export interface AuthUser {
  * the accepted limit of §5.
  */
 @Injectable()
-export class JwtAuth extends JwtBearerProvider<AuthUser> {
+export class JwtAuth extends CookieJwtBearerProvider<AuthUser> {
   constructor(config: ConfigService, registry: AuthenticationRegistry) {
-    super({
-      realm: 'quest',
-      jwks: config.getOrThrow<string>('JWKS_URL'),
-      issuer: config.getOrThrow<string>('JWT_ISSUER'),
-      audience: config.getOrThrow<string>('JWT_AUDIENCE'),
-      algorithms: ['ML-DSA-44'],
-    });
+    super(identityTokenOptions(config, 'quest'));
     registry.registerProvider(this);
-  }
-
-  /** The SPA sends the token as the `sq_access` cookie (Path=/api); an Authorization header wins. */
-  override authenticate(context: ExecutionContext) {
-    if (context.getType() === 'http') {
-      const req = context.switchToHttp().getRequest<Request>();
-      if (!req.headers.authorization) {
-        const token = readCookie(req.headers.cookie, 'sq_access');
-        if (token) {
-          req.headers.authorization = `Bearer ${token}`;
-        }
-      }
-    }
-    return super.authenticate(context);
   }
 
   protected validate(claims: JwtClaims): AuthUser | null {
@@ -67,23 +46,4 @@ export class JwtAuth extends JwtBearerProvider<AuthUser> {
       ? { id: sub, roles }
       : { id: sub, roles, expiresAt: new Date(exp * 1000) };
   }
-}
-
-export function readCookie(
-  header: string | undefined,
-  name: string,
-): string | undefined {
-  if (!header) return undefined;
-  const prefix = `${name}=`;
-  for (const part of header.split(';')) {
-    const trimmed = part.trim();
-    if (trimmed.startsWith(prefix)) {
-      try {
-        return decodeURIComponent(trimmed.slice(prefix.length));
-      } catch {
-        return undefined; // malformed encoding: no token (401), not a 500
-      }
-    }
-  }
-  return undefined;
 }

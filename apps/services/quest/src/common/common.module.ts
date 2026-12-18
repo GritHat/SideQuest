@@ -1,7 +1,11 @@
 import { Global, Module } from '@nestjs/common';
 
-import { CLOCK, SystemClock } from './clock.js';
-import { ID_GENERATOR, UuidV7Generator } from './id-generator.js';
+import {
+  CLOCK,
+  SystemClock,
+  ID_GENERATOR,
+  UuidV7Generator,
+} from '@sidequest/service-kit';
 
 @Global()
 @Module({

@@ -4,8 +4,7 @@ import request from 'supertest';
 import { inject } from 'vitest';
 
 import { APP_OPTIONS, configureApp } from '../src/app.setup.js';
-import { CLOCK, FakeClock } from '../src/common/clock.js';
-import { UuidV7Generator } from '../src/common/id-generator.js';
+import { CLOCK, FakeClock, UuidV7Generator } from '@sidequest/service-kit';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { AUDIENCE, FakeIdentity, ISSUER } from './auth.js';
 
@@ -477,7 +476,12 @@ describe('Attempts API (/api/quests)', () => {
       [evidence2, objective2],
     ] as const) {
       await prisma.evidence.create({
-        data: { id: evidenceId, attemptId, objectiveId, submittedAt: clock.now() },
+        data: {
+          id: evidenceId,
+          attemptId,
+          objectiveId,
+          submittedAt: clock.now(),
+        },
       });
     }
     return { attemptId, evidence1, evidence2, explorer };
@@ -565,7 +569,10 @@ describe('Attempts API (/api/quests)', () => {
     });
     await prisma.attemptObjectiveProgress.update({
       where: {
-        attemptId_objectiveId: { attemptId, objectiveId: reviews[0].objectiveId },
+        attemptId_objectiveId: {
+          attemptId,
+          objectiveId: reviews[0].objectiveId,
+        },
       },
       data: { status: 'SUBMITTED', completedAt: null },
     });

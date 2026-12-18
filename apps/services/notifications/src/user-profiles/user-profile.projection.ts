@@ -1,7 +1,7 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { type EventEnvelope, InvalidEventError } from '@sidequest/messaging';
 
-import { CLOCK, type Clock } from '../common/clock.js';
+import { CLOCK, type Clock } from '@sidequest/service-kit';
 import { PrismaUserProfileRepository } from './prisma-user-profile.repository.js';
 import { applyUserEvent } from './user-profile-events.js';
 

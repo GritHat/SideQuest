@@ -1,4 +1,4 @@
-import { FakeClock } from '../common/clock.js';
+import { FakeClock } from '@sidequest/service-kit';
 import {
   LEADERBOARD_TOP_LIMIT,
   type LeaderboardEntry,

@@ -1,6 +1,6 @@
 import { NotFoundException } from '@nestjs/common';
 
-import { FakeClock } from '../common/clock.js';
+import { FakeClock } from '@sidequest/service-kit';
 import type { Notification } from './notification.js';
 import { NotificationsService } from './notifications.service.js';
 import type { PrismaNotificationRepository } from './prisma-notification.repository.js';

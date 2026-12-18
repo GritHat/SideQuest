@@ -1,11 +1,15 @@
-
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Module } from '@nestjs/common';
 import { APP_FILTER, APP_GUARD } from '@nestjs/core';
 import { AuthenticationModule } from '@nestjs/authentication';
 import { AuthorizationModule } from '@nestjs/authorization';
-import { FileTemplateEngine, LogMailTransport, MailModule, SmtpTransport } from '@nestjs/mail';
+import {
+  FileTemplateEngine,
+  LogMailTransport,
+  MailModule,
+  SmtpTransport,
+} from '@nestjs/mail';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { AuthModule } from './auth/auth.module.js';
 import { EventsModule } from './events/events.module.js';
@@ -18,8 +22,7 @@ import { PrismaModule } from './prisma/prisma.module.js';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { envSchema } from './config/env.schema.js';
 import { HealthController } from './health/health.controller.js';
-import { ProblemDetailsFilter } from './common/problem-details.filter.js';
-
+import { ProblemDetailsFilter } from '@sidequest/service-kit';
 
 @Module({
   imports: [
@@ -55,8 +58,12 @@ import { ProblemDetailsFilter } from './common/problem-details.filter.js';
         const smtpUrl = config.get<string>('SMTP_URL');
         return {
           // No SMTP configured: the email (and its link) is written to the log.
-          transport: smtpUrl ? new SmtpTransport({ url: smtpUrl }) : new LogMailTransport(),
-          templates: new FileTemplateEngine({ dir: join(import.meta.dirname, 'mail', 'templates') }),
+          transport: smtpUrl
+            ? new SmtpTransport({ url: smtpUrl })
+            : new LogMailTransport(),
+          templates: new FileTemplateEngine({
+            dir: join(import.meta.dirname, 'mail', 'templates'),
+          }),
           from: config.getOrThrow<string>('MAIL_FROM'),
         };
       },
@@ -79,10 +86,6 @@ import { ProblemDetailsFilter } from './common/problem-details.filter.js';
     { provide: APP_GUARD, useClass: ThrottlerGuard },
     { provide: APP_FILTER, useClass: ProblemDetailsFilter },
   ],
-  controllers: [
-    HealthController
-  ],
+  controllers: [HealthController],
 })
-
-
 export class AppModule {}

@@ -4,7 +4,7 @@ import request from 'supertest';
 import { inject } from 'vitest';
 
 import { APP_OPTIONS, configureApp } from '../src/app.setup.js';
-import { UuidV7Generator } from '../src/common/id-generator.js';
+import { UuidV7Generator } from '@sidequest/service-kit';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { AUDIENCE, FakeIdentity, ISSUER } from './auth.js';
 

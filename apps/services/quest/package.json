@@ -31,6 +31,7 @@
     "@prisma/client": "^7.10.1",
     "@sidequest/contracts": "workspace:*",
     "@sidequest/messaging": "workspace:*",
+    "@sidequest/service-kit": "workspace:*",
     "dotenv": "^18.0.10",
     "pg": "^8.23.1",
     "reflect-metadata": "^0.2.2",

@@ -40,6 +40,7 @@
     "@prisma/client": "^7.10.1",
     "@sidequest/contracts": "workspace:*",
     "@sidequest/messaging": "workspace:*",
+    "@sidequest/service-kit": "workspace:*",
     "argon2": "^0.45.2",
     "dotenv": "^18.0.10",
     "pg": "^8.23.1",
