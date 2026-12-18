@@ -17,3 +17,7 @@ export const signInSchema = z.object({
   password: z.string(),
 }).strict();
 export type SignInDto = z.infer<typeof signInSchema>;
+
+export const okResponseSchema = z.object({
+  ok: z.literal(true),
+});

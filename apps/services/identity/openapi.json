@@ -274,6 +274,7 @@
     },
     "/api/identity/register": {
       "post": {
+        "description": "Creates the user account and sends an email verification link.",
         "operationId": "AuthController_signUp",
         "parameters": [],
         "requestBody": {
@@ -312,9 +313,79 @@
         },
         "responses": {
           "201": {
-            "description": ""
+            "description": "User registered successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "username": {
+                      "type": "string"
+                    },
+                    "email": {
+                      "type": "string",
+                      "format": "email",
+                      "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+                    },
+                    "firstName": {
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "lastName": {
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "emailVerified": {
+                      "type": "boolean"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "ACTIVE",
+                        "SUSPENDED",
+                        "DISABLED"
+                      ]
+                    },
+                    "roles": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "user",
+                          "moderator",
+                          "admin"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "username",
+                    "email",
+                    "firstName",
+                    "lastName",
+                    "emailVerified",
+                    "status",
+                    "roles"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input data"
+          },
+          "409": {
+            "description": "Email or username already registered"
           }
         },
+        "summary": "Register a new account (UC-01.1)",
         "tags": [
           "Auth"
         ]
@@ -322,6 +393,7 @@
     },
     "/api/identity/login": {
       "post": {
+        "description": "Sets HttpOnly `sq_access` and `sq_refresh` cookies.",
         "operationId": "AuthController_signIn",
         "parameters": [],
         "requestBody": {
@@ -351,9 +423,35 @@
         },
         "responses": {
           "200": {
-            "description": ""
+            "description": "User logged in successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input data"
+          },
+          "401": {
+            "description": "Invalid email or password"
           }
         },
+        "summary": "Sign in with email and password (UC-01.2)",
         "tags": [
           "Auth"
         ]
@@ -361,13 +459,37 @@
     },
     "/api/identity/refresh": {
       "post": {
+        "description": "Reads the `sq_refresh` cookie and sets new HttpOnly `sq_access` and `sq_refresh` cookies.",
         "operationId": "AuthController_refresh",
         "parameters": [],
         "responses": {
           "200": {
-            "description": ""
+            "description": "Tokens refreshed successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid or expired refresh token"
           }
         },
+        "summary": "Rotate the refresh token and issue a new token pair",
         "tags": [
           "Auth"
         ]
@@ -375,13 +497,15 @@
     },
     "/api/identity/logout": {
       "post": {
+        "description": "Revokes the `sq_refresh` session when present and clears `sq_access` and `sq_refresh` cookies.",
         "operationId": "AuthController_logout",
         "parameters": [],
         "responses": {
           "204": {
-            "description": ""
+            "description": "User logged out successfully"
           }
         },
+        "summary": "Sign out and clear auth cookies (UC-01.3)",
         "tags": [
           "Auth"
         ]
