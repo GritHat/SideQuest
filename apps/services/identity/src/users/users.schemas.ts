@@ -23,6 +23,23 @@ export type UpdateProfileDto = z.infer<typeof updateProfileSchema>;
 
 export const ROLES = ['user', 'moderator', 'admin'] as const;
 export const roleSchema = z.enum(ROLES);
+export const userStatusSchema = z.enum(['ACTIVE', 'SUSPENDED', 'DISABLED']);
+
+/**
+ * Private view of the own profile (manifesto §6: public and private views are
+ * always distinct). It contains private data (email, first and last name), so
+ * it is only for owner-facing responses, never for public views or events.
+ */
+export const privateUserViewSchema = z.object({
+  id: z.uuid(),
+  username: z.string(),
+  email: z.email(),
+  firstName: z.string().nullable(),
+  lastName: z.string().nullable(),
+  emailVerified: z.boolean(),
+  status: userStatusSchema,
+  roles: z.array(roleSchema),
+});
 
 /** GET /admin/users (UC-01.7): a catalog, so limit/offset (manifesto §6). */
 export const searchUsersQuerySchema = z
@@ -30,7 +47,7 @@ export const searchUsersQuerySchema = z
     /** Part of the nickname or of the email, case-insensitive. */
     q: z.string().trim().min(1).max(100).optional(),
     role: roleSchema.optional(),
-    status: z.enum(['ACTIVE', 'SUSPENDED', 'DISABLED']).optional(),
+    status: userStatusSchema.optional(),
     limit: z.coerce.number().int().min(1).max(50).default(20),
     offset: z.coerce.number().int().min(0).default(0),
   })
