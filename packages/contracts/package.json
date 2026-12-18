@@ -1,0 +1,34 @@
+{
+  "name": "@sidequest/contracts",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "prettier": "@sidequest/tooling/prettier",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "lint": "oxlint --type-aware src/",
+    "format": "prettier --write \"src/**/*.ts\"",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@sidequest/messaging": "workspace:*",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@sidequest/tooling": "workspace:*",
+    "@types/node": "^24.0.0",
+    "@vitest/coverage-v8": "^4.1.12",
+    "oxlint": "^1.58.0",
+    "oxlint-tsgolint": "^7.0.2001",
+    "prettier": "^3.4.2",
+    "typescript": "^6.0.2",
+    "vitest": "^4.1.2"
+  }
+}

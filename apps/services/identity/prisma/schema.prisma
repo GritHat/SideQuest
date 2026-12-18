@@ -1,0 +1,101 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  USER
+  MODERATOR
+  ADMIN
+}
+
+enum UserStatus {
+  ACTIVE
+  SUSPENDED
+  DISABLED
+}
+
+model User {
+  id            String     @id @default(uuid())
+  username      String     @unique
+  email         String     @unique
+  /// Private personal details (UC-01.5, RNF-05): only the owner and admins see them.
+  firstName     String?
+  lastName      String?
+  emailVerified Boolean    @default(false)
+  passwordHash  String?
+  role          Role       @default(USER)
+  status        UserStatus @default(ACTIVE)
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+  /// Bumped by every change that emits an identity.user.* event: it is the
+  /// event's aggregateVersion, so consumers can drop stale or duplicate updates.
+  version       Int        @default(0)
+  @@map("users")
+}
+
+/// One refresh-token family = one signed-in session.
+/// `userId` is deliberately not a foreign key: the store must accept any user id
+/// (authenticationStoreContract), and account deletion revokes every session first.
+/// `userId`/`expiresAt` are optional because a revocation may precede the first save.
+model Session {
+  id        String         @id
+  userId    String?
+  expiresAt DateTime?
+  revokedAt DateTime?
+  tokens    RefreshToken[]
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("sessions")
+}
+
+model RefreshToken {
+  id        String    @id // SHA-256 del token
+  sessionId String
+  userId    String
+  createdAt DateTime // dal clock di TokenService
+  expiresAt DateTime
+  usedAt    DateTime?
+  claims    Json?
+  session   Session   @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@index([sessionId])
+  @@map("refresh_tokens")
+}
+
+/// Single-use email links (verification). `id` is the SHA-256 of the token, never the token.
+model EmailToken {
+  id          String   @id
+  purpose     String
+  userId      String
+  email       String
+  fingerprint String?
+  createdAt   DateTime // from the library's clock
+  expiresAt   DateTime
+
+  @@index([userId, purpose])
+  @@index([expiresAt])
+  @@map("email_tokens")
+}
+
+/// Transactional outbox (manifesto §3): one row per identity.user.* event, written
+/// in the same transaction as the change; the relay publishes it to JetStream.
+/// Same shape as quest's `outbox` table.
+model OutboxEvent {
+  id               String    @id @db.Uuid
+  eventId          String    @unique @map("event_id") @db.Uuid
+  eventType        String    @map("event_type")
+  aggregateId      String    @map("aggregate_id") @db.Uuid
+  aggregateVersion Int       @map("aggregate_version")
+  correlationId    String?   @map("correlation_id") @db.Uuid
+  payload          Json
+  occurredAt       DateTime  @map("occurred_at") @db.Timestamptz(6)
+  publishedAt      DateTime? @map("published_at") @db.Timestamptz(6)
+
+  @@index([publishedAt])
+  @@map("outbox")
+}

@@ -1,0 +1,253 @@
+// The client is generated inside the package (not in node_modules/@prisma/client):
+// identity and notifications generate their own clients too, and pnpm would share one copy.
+generator client {
+  provider               = "prisma-client"
+  output                 = "../src/generated/prisma"
+  moduleFormat           = "esm"
+  importFileExtension    = "js"
+  previewFeatures        = ["postgresqlExtensions"]
+}
+
+datasource db {
+  provider   = "postgresql"
+  extensions = [postgis]
+}
+
+/// Transactional outbox (manifesto §3, ADR-15): one row per event to publish,
+/// written in the same transaction as the state change. `id` is a UUIDv7 from
+/// the IdGenerator, `eventId` too (manifesto §12.2 envelope).
+model OutboxEvent {
+  id               String    @id @db.Uuid
+  eventId          String    @unique @map("event_id") @db.Uuid
+  eventType        String    @map("event_type")
+  aggregateId      String    @map("aggregate_id") @db.Uuid
+  aggregateVersion Int       @map("aggregate_version")
+  correlationId    String?   @map("correlation_id") @db.Uuid
+  payload          Json
+  occurredAt       DateTime  @map("occurred_at") @db.Timestamptz(6)
+  publishedAt      DateTime? @map("published_at") @db.Timestamptz(6)
+
+  @@index([publishedAt])
+  @@map("outbox")
+}
+
+enum MissionStatus {
+  DRAFT
+  PUBLISHED
+  WITHDRAWN
+  INVALIDATED
+}
+
+enum MissionDifficulty {
+  EASY
+  MEDIUM
+  HARD
+}
+
+enum MissionMode {
+  ORDINARY
+  SECRET_TIMED
+}
+
+enum ObjectiveKind {
+  SELF_REPORTED
+  EVIDENCE_REQUIRED
+}
+
+enum EvidenceFormat {
+  TEXT
+  IMAGE
+}
+
+enum EvidenceDecision {
+  APPROVED
+  REJECTED
+}
+
+model Mission {
+  id                      String            @id @db.Uuid
+  authorId                String            @map("author_id") @db.Uuid
+  status                  MissionStatus     @default(DRAFT)
+  title                   String
+  presentation            String
+  category                String
+  difficulty              MissionDifficulty
+  xp                      Int
+  mode                    MissionMode       @default(ORDINARY)
+  durationMinutes         Int?                                     @map("duration_minutes")
+  location                Unsupported("geography(Point, 4326)")?
+  approximateCenter       Unsupported("geography(Point, 4326)")? @map("approximate_center")
+  approximateRadiusMeters Int?                                     @map("approximate_radius_meters")
+  startsAt                DateTime?         @map("starts_at") @db.Timestamptz(6)
+  endsAt                  DateTime?         @map("ends_at") @db.Timestamptz(6)
+  equipmentNotes          String?           @map("equipment_notes")
+  attemptsCount           Int               @default(0) @map("attempts_count")
+  /// Bumped by every save; the aggregateVersion of the mission's outbox events.
+  version                 Int               @default(0)
+  createdAt               DateTime          @map("created_at") @db.Timestamptz(6)
+  updatedAt               DateTime          @map("updated_at") @db.Timestamptz(6)
+  publishedAt             DateTime?         @map("published_at") @db.Timestamptz(6)
+  withdrawnAt             DateTime?         @map("withdrawn_at") @db.Timestamptz(6)
+  invalidatedAt           DateTime?         @map("invalidated_at") @db.Timestamptz(6)
+  invalidationReason      String?           @map("invalidation_reason")
+
+  objectives MissionObjective[]
+  attempts   Attempt[]
+
+  @@index([authorId])
+  @@index([status])
+  @@index([location], type: Gist)
+  @@index([approximateCenter], type: Gist)
+  @@map("missions")
+}
+
+model MissionObjective {
+  id             String          @id @db.Uuid
+  missionId      String          @map("mission_id") @db.Uuid
+  order          Int
+  title          String
+  description    String
+  kind           ObjectiveKind   @default(SELF_REPORTED)
+  evidenceFormat EvidenceFormat? @map("evidence_format")
+
+  mission    Mission                    @relation(fields: [missionId], references: [id], onDelete: Cascade)
+  progresses AttemptObjectiveProgress[]
+
+  @@index([missionId, order])
+  @@map("mission_objectives")
+}
+
+enum AttemptStatus {
+  IN_PROGRESS
+  IN_REVIEW
+  SUCCEEDED
+  ABANDONED
+  EXPIRED
+}
+
+enum ObjectiveProgressStatus {
+  PENDING
+  SUBMITTED
+  COMPLETED
+  REJECTED
+}
+
+/// R04 / RD-02 / A-02: at most one attempt per (missionId, explorerId).
+model Attempt {
+  id         String        @id @db.Uuid
+  missionId  String        @map("mission_id") @db.Uuid
+  explorerId String        @map("explorer_id") @db.Uuid
+  status     AttemptStatus @default(IN_PROGRESS)
+  acceptedAt DateTime      @map("accepted_at") @db.Timestamptz(6)
+  deadline   DateTime?     @db.Timestamptz(6)
+  finishedAt DateTime?     @map("finished_at") @db.Timestamptz(6)
+  updatedAt  DateTime      @map("updated_at") @db.Timestamptz(6)
+  /// Bumped by every save; the aggregateVersion of the attempt's outbox events.
+  version    Int           @default(0)
+
+  mission            Mission                    @relation(fields: [missionId], references: [id], onDelete: Restrict)
+  objectivesProgress AttemptObjectiveProgress[]
+  idempotencyKeys    AcceptIdempotencyKey[]
+  evidenceSubmissions Evidence[]
+  evidenceReviews     Review[]
+  xpAwards            XpAward[]
+  reviewIdempotencyKeys ReviewIdempotencyKey[]
+
+  @@unique([missionId, explorerId])
+  @@index([explorerId])
+  @@index([status, deadline])
+  @@map("attempts")
+}
+
+model AttemptObjectiveProgress {
+  attemptId   String                  @map("attempt_id") @db.Uuid
+  objectiveId String                  @map("objective_id") @db.Uuid
+  status      ObjectiveProgressStatus @default(PENDING)
+  completedAt DateTime?               @map("completed_at") @db.Timestamptz(6)
+
+  attempt   Attempt          @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  objective MissionObjective @relation(fields: [objectiveId], references: [id], onDelete: Restrict)
+  evidenceSubmissions Evidence[]
+
+  @@id([attemptId, objectiveId])
+  @@map("attempt_objective_progress")
+}
+
+/// RNF-07 / UC-04.1 ext. 6c: idempotent retries of mission acceptance.
+model AcceptIdempotencyKey {
+  explorerId String   @map("explorer_id") @db.Uuid
+  missionId  String   @map("mission_id") @db.Uuid
+  key        String
+  attemptId  String   @map("attempt_id") @db.Uuid
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  attempt Attempt @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+
+  @@id([explorerId, missionId, key])
+  @@map("accept_idempotency_keys")
+}
+
+/// The submitted proof of an objective (MANIFESTO.md §2: `evidence`). The
+/// content itself arrives with the evidence upload PR in `evidence_blobs`.
+model Evidence {
+  id          String   @id @db.Uuid
+  attemptId   String   @map("attempt_id") @db.Uuid
+  objectiveId String   @map("objective_id") @db.Uuid
+  submittedAt DateTime @map("submitted_at") @db.Timestamptz(6)
+
+  attempt   Attempt                   @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  progress  AttemptObjectiveProgress  @relation(fields: [attemptId, objectiveId], references: [attemptId, objectiveId], onDelete: Cascade)
+  review    Review?
+
+  @@index([attemptId, objectiveId, submittedAt])
+  @@map("evidence")
+}
+
+/// The outcome of a verification (MANIFESTO.md §2: `reviews`, RD-07).
+model Review {
+  id          String          @id @db.Uuid
+  evidenceId  String          @unique @map("evidence_id") @db.Uuid
+  attemptId   String          @map("attempt_id") @db.Uuid
+  objectiveId String          @map("objective_id") @db.Uuid
+  reviewerId  String          @map("reviewer_id") @db.Uuid
+  decision    EvidenceDecision
+  feedback    String?
+  reviewedAt  DateTime        @map("reviewed_at") @db.Timestamptz(6)
+
+  evidence Evidence @relation(fields: [evidenceId], references: [id], onDelete: Cascade)
+  attempt  Attempt  @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+
+  @@index([attemptId, objectiveId, reviewedAt])
+  @@map("reviews")
+}
+
+/// A-08 guard of the `quest` service: at most one XP award per attempt, kept
+/// across the attempt's lifetime. The authoritative append-only `xp_ledger`
+/// with compensations lives in `notifications` (MANIFESTO.md §2, ADR-16).
+model XpAward {
+  id         String   @id @db.Uuid
+  attemptId  String   @unique @map("attempt_id") @db.Uuid
+  missionId  String   @map("mission_id") @db.Uuid
+  explorerId String   @map("explorer_id") @db.Uuid
+  xp         Int
+  awardedAt  DateTime @map("awarded_at") @db.Timestamptz(6)
+
+  attempt Attempt @relation(fields: [attemptId], references: [id], onDelete: Restrict)
+
+  @@index([explorerId, awardedAt])
+  @@map("xp_awards")
+}
+
+/// RNF-07 / UC-05.3: idempotent retries of evidence reviews.
+model ReviewIdempotencyKey {
+  reviewerId String @map("reviewer_id") @db.Uuid
+  evidenceId String @map("evidence_id") @db.Uuid
+  key        String
+  attemptId  String @map("attempt_id") @db.Uuid
+
+  attempt Attempt @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+
+  @@id([reviewerId, evidenceId, key])
+  @@index([attemptId])
+  @@map("review_idempotency_keys")
+}

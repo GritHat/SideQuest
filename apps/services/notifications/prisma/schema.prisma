@@ -1,0 +1,79 @@
+// The client is generated inside the package (not in node_modules/@prisma/client):
+// identity and quest generate their own clients too, and pnpm would share one copy.
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "esm"
+  importFileExtension = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+/// A message in a user's persistent inbox (manifesto §3: SSE replays the gap from here).
+/// `id` is a UUIDv7 from the IdGenerator: ordering by id is ordering by creation time,
+/// so it doubles as the pagination cursor and the SSE `Last-Event-ID`.
+/// `recipientId` is the identity user id: no foreign key across services (manifesto §0.3).
+model Notification {
+  id            String    @id @db.Uuid
+  recipientId   String    @db.Uuid
+  type          String
+  /// Rendering data only: never emails, tokens or secret objectives (manifesto §0.4).
+  payload       Json
+  /// The event that produced it: with recipientId it makes redelivery a no-op.
+  sourceEventId String    @db.Uuid
+  createdAt     DateTime  @db.Timestamptz(3)
+  readAt        DateTime? @db.Timestamptz(3)
+
+  @@unique([sourceEventId, recipientId])
+  @@index([recipientId, id(sort: Desc)])
+  @@map("notifications")
+}
+
+/// Idempotent consumer inbox (manifesto §3): one row per event already handled.
+model InboxEvent {
+  eventId     String   @id @db.Uuid
+  type        String
+  processedAt DateTime @db.Timestamptz(3)
+
+  @@map("inbox")
+}
+
+/// Local projection of identity's users (manifesto §3): only what notifications
+/// show, fed by identity.user.* events. Each field keeps the aggregateVersion it
+/// came from, so a late or redelivered event never overwrites a newer value.
+model UserProfile {
+  userId          String   @id @db.Uuid
+  /// Null until identity.user.registered arrives (events can come out of order).
+  username        String?
+  usernameVersion Int      @default(-1)
+  /// ACTIVE, SUSPENDED or DISABLED (deleted account, RD-12).
+  status          String   @default("ACTIVE")
+  statusVersion   Int      @default(-1)
+  updatedAt       DateTime @db.Timestamptz(3)
+
+  @@map("user_profiles")
+}
+
+/// Append-only XP and completed-missions ledger (manifesto §4, RD-09, RD-10).
+/// Keyed by `eventId` for idempotent consumption. Invalidations append a negative
+/// compensation row (`xpDelta = -revokedXp`, `missionsDelta = -1`); rows are never
+/// updated or deleted.
+model XpLedgerEntry {
+  eventId       String   @id @db.Uuid
+  userId        String   @db.Uuid
+  attemptId     String   @db.Uuid
+  missionId     String   @db.Uuid
+  xpDelta       Int
+  missionsDelta Int
+  /// Effective timestamp for leaderboard calendar windows (Europe/Rome, RD-10).
+  occurredAt    DateTime @db.Timestamptz(3)
+  /// When notifications recorded the entry (from injected Clock).
+  recordedAt    DateTime @db.Timestamptz(3)
+
+  @@index([occurredAt, userId])
+  @@index([userId])
+  @@index([attemptId])
+  @@map("xp_ledger")
+}
