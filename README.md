@@ -62,11 +62,11 @@ Ogni servizio espone un proprio prefisso; il gateway non è ancora presente, qui
 | `POST` | `/api/identity/login` | Login; emette access/refresh cookie | R01 | Nessuno (public) |
 | `POST` | `/api/identity/logout` | Uscita e revoca sessione | R01 | Nessuno (public) |
 | `GET` | `/api/identity/me` | Profilo dell'utente autenticato | R01 | JWT |
-| `POST` | `/api/quests` | Creazione bozza missione (autore) | R02 | JWT |
-| `POST` | `/api/quests/:id/publish` | Pubblicazione missione | R02 | JWT (autore) |
-| `GET` | `/api/quests/:id` | Anteprima missione pubblicata | R03 | Nessuno |
-| `POST` | `/api/quests/:id/accept` | Accettazione missione segreta a tempo | R04 | JWT |
-| `POST` | `/api/quests/attempts/:id/objectives/:objectiveId/complete` | Completamento obiettivo | R05 | JWT |
+| `POST` | `/api/quests/missions` | Creazione bozza missione (autore) | R02 | JWT |
+| `POST` | `/api/quests/missions/:id/publish` | Pubblicazione missione | R02 | JWT (autore) |
+| `GET` | `/api/quests/missions/:id` | Anteprima missione pubblicata | R03 | Nessuno |
+| `POST` | `/api/quests/missions/:missionId/accept` | Accettazione missione segreta a tempo | R04 | JWT |
+| `POST` | `/api/quests/attempts/:attemptId/objectives/:objectiveId/complete` | Completamento obiettivo | R05 | JWT |
 | `GET` | `/api/quests/attempts/me` | Tentativi dell'utente autenticato | R05 | JWT |
 | `GET` | `/api/notifications/inbox` | Lista notifiche persistenti | R06 | JWT |
 | `GET` | `/api/notifications/inbox/stream` | Notifiche in tempo reale (SSE) | R06 | JWT |
