@@ -15,7 +15,7 @@ import {
 import { Throttle } from '@nestjs/throttler';
 import type { Response } from 'express';
 
-import { userViewSchema } from '../users/users.schemas.js';
+import { privateUserViewSchema } from '../users/users.schemas.js';
 import {
   okResponseSchema,
   signInSchema,
@@ -78,7 +78,7 @@ export class AuthController {
     description: 'Creates the user account and sends an email verification link.',
   })
   @ApiCreatedResponse({
-    standardSchema: userViewSchema,
+    standardSchema: privateUserViewSchema,
     description: 'User registered successfully',
   })
   @ApiBadRequestResponse({ description: 'Invalid input data' })

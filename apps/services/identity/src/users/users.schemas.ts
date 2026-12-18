@@ -25,7 +25,12 @@ export const ROLES = ['user', 'moderator', 'admin'] as const;
 export const roleSchema = z.enum(ROLES);
 export const userStatusSchema = z.enum(['ACTIVE', 'SUSPENDED', 'DISABLED']);
 
-export const userViewSchema = z.object({
+/**
+ * Private view of the own profile (manifesto §6: public and private views are
+ * always distinct). It contains private data (email, first and last name), so
+ * it is only for owner-facing responses, never for public views or events.
+ */
+export const privateUserViewSchema = z.object({
   id: z.uuid(),
   username: z.string(),
   email: z.email(),
